@@ -1,0 +1,4 @@
+google-genai==2.7.0
+python-dotenv==1.0.1
+supabase==2.30.1
+datasets==4.8.5
