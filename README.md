@@ -2,6 +2,7 @@
 
 # Project Structure
 
+```text
 clinical-triage-agent/
 ├── .github/
 │   └── workflows/
@@ -31,9 +32,11 @@ clinical-triage-agent/
 ├── Dockerfile                   # Blueprints for containerizing the FastAPI app
 ├── README.md                    # Project documentation
 └── requirements.txt             # Python dependencies
+```
 
+The PubMedQA data are fetched from the `datasets` packages that provides datasets from HuggingFace. Data loading occurs
+in `fetch_pubmed_qa_data.py`.
 
-The PubMedQA data are fetched from the "datasets" packages that provides datasets from HuggingFace. Data loading occurs
-in fetch_pubmed_qa_data.py.
+Ran once `PYTHONPATH=. python scripts/fetch_pubmed_qa_data.py` to create the embeddings for the PubMedQA datasets. The 3 top cases that match the user's query will be fetched from the Supabase database.
 
-Ran once "Run with PYTHONPATH=. python scripts/fetch_pubmed_qa_data.py" to create the embeddings for the PubMedQA datasets. The 3 top cases that match the user's query will be fetched from the Supabase database.
+Folder `src/`
