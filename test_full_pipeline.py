@@ -1,19 +1,19 @@
 import json
-from src.graph.workflow import triage_app
+from src.agents_workflow import triage_app
 
 # Load the validation dataset we just extracted
-with open("data/golden_validation_set.json", "r") as f:
+with open("val_data/validation_set.json", "r") as f:
     validation_data = json.load(f)
 
 # Grab the very first validation item to test
 test_case = validation_data[0] 
 
 mock_patient_input = {
-    "raw_clinical_notes": test_case["raw_clinical_notes"],
+    "raw_clinical_notes": test_case["question"],
     "messages": []
 }
 
-print(f"🧪 Testing evaluation record against Target Ground Truth: {test_case['expected_triage_level']}")
+print(f"🧪 Testing evaluation record against Target Ground Truth: {test_case['expected_risk_level']}")
 
 print("⚡ Injecting live patient event state into multi-agent graph...\n")
 
