@@ -11,6 +11,9 @@ langchain-google-genai==4.2.5
 uvicorn==0.49.0
 fastapi==0.137.2
 langchain-core==1.4.8
+pymupdf4llm==1.28.0
+pypdf==6.14.2
+openai==2.44.0
 
 
 
