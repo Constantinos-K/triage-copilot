@@ -1,0 +1,13 @@
+# Local environment variables
+.env
+# Python cache
+src/__pycache__/config.cpython-310.pyc
+src/db/__pycache__/supabase_client.cpython-310.pyc
+src/db/__pycache__/vector_retrieval.cpython-310.pyc
+src/graph/__pycache__/workflow.cpython-310.pyc
+val_data/validation_set.json:Zone.Identifier
+run_docker.sh
+src/__pycache__/agents_workflow.cpython-310.pyc
+CLAUDE.md
+Merck_Manual_19th_ed.pdf
+scripts/__pycache__/fetch_merck_manual_data.cpython-310.pyc
