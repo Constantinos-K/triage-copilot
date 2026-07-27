@@ -1,6 +1,7 @@
-# Run with PYTHONPATH=. python test_return_top_3_results.py
+# Run with PYTHONPATH=. python tests/test_return_top_3_results.py
 import json
 from src.db.vector_retrieval import similarity_search
+from src.agents_workflow import triage_app
 
 VALIDATION_INDEX = 0  # change this to inspect a different validation case
 
@@ -20,14 +21,23 @@ if not results:
 else:
     print(f"Successfully retrieved top {len(results)} matches:\n")
     for idx, match in enumerate(results, start=1):
-        # 1. Print the match number and the similarity percentage
         print(f"Match #{idx} (Similarity: {match['similarity']*100:.1f}%)")
         
-        # 2. Print the category the match belongs to
         print(f"Category: {match['category']}")
 
-        # 3. Print a truncated snippet of the Answer so you can see why it's relevant
-        print(f"Stored A: {match['long_answer'][:]}...")
-        
-        # 4. Add a separator line for visual breathing room
+        print(f"Answer: {match['long_answer']}")
+
         print("-" * 60 + "\n")
+
+    # Run the full 4-node graph on the same question so the retrieval quality above can be
+    # cross-checked against what the classifier actually did with it.
+    print("Running full triage pipeline on the same question...\n")
+    initial_state = {"raw_clinical_notes": sample["question"], "messages": []}
+    final_state = triage_app.invoke(initial_state)
+
+    # Pull the exact keys from TriageState schema
+    print(f"Formulated Symptoms: {final_state.get('structured_vitals', {}).get('symptoms', 'None')}")
+    print(f"Matched Profiles Count: {len(final_state.get('retrieved_context', []))}")
+    print(f"Classifier Risk Vote: {final_state.get('assigned_triage_level', 'Not assigned')}")
+    print(f"Auditor Passed Check: {final_state.get('review_passed', 'Not reviewed')}")
+    print(f"Clinical Justification: {final_state.get('clinical_justification', 'No justification provided.')}")

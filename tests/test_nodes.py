@@ -1,8 +1,16 @@
-import asyncio
-from src.graph.agents_workflow import (
-    clinical_case_formulation_node, 
-    similarity_matcher_node, 
-    risk_classifier_node, 
+# Unlike test_return_top_3_results.py, which runs the full compiled graph as one black box via
+# triage_app.invoke(), this script calls each node function directly against a hand-built
+# mock_state, manually chaining outputs between calls itself. That gives two things the full-graph
+# run can't: isolating a single node for debugging without paying for/waiting on the others, and
+# exercising auditor_routing_logic (the conditional edge deciding whether to loop back to
+# classify_risk or end) directly - the full graph run only ever shows you the final state after
+# that decision was already made, never the router call itself.
+#
+# Run with PYTHONPATH=. python tests/test_nodes.py
+from src.agents_workflow import (
+    clinical_case_formulation_node,
+    similarity_matcher_node,
+    risk_classifier_node,
     auditor_node,
     auditor_routing_logic
 )
