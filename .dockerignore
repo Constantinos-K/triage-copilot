@@ -1,0 +1,43 @@
+# Secrets - these must never end up in an image layer
+.env
+.env.*
+run_docker.sh
+
+# Version control / editor / OS noise
+.git
+.gitignore
+.github
+.vscode
+.idea
+*.swp
+.DS_Store
+*:Zone.Identifier
+
+# Python bytecode and local virtualenvs
+__pycache__/
+**/__pycache__/
+*.py[cod]
+*.egg-info/
+.venv
+venv
+env
+
+# Test / lint caches
+.pytest_cache
+.ruff_cache
+.mypy_cache
+
+# Source data and ingestion artifacts - the API never reads these at runtime,
+# the knowledge base lives in Supabase. ~66MB that does not belong in the image.
+data/
+*.pdf
+
+# Offline evaluation assets - not used by the served API
+val_data/
+scripts/
+tests/
+
+# Docs
+README.md
+CLAUDE.md
+Dockerfile

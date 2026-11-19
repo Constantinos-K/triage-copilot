@@ -1,102 +1,102 @@
 [
   {
     "question": "How should a patient presenting to the emergency department with 67-year-old with crushing chest pain radiating to left arm and sweating be evaluated and treated?",
-    "expected_risk_level": "High Urgency",
+    "expected_risk_level": "Urgent (High Risk)",
     "long_answer": "Acute coronary syndrome evaluation with ECG, troponins, aspirin, reperfusion assessment, monitoring, differential diagnosis, and disposition."
   },
   {
     "question": "How should a patient presenting to the emergency department with 58-year-old with sudden facial droop and speech difficulty 30 minutes ago be evaluated and treated?",
-    "expected_risk_level": "High Urgency",
+    "expected_risk_level": "Urgent (High Risk)",
     "long_answer": "Acute stroke evaluation including glucose, noncontrast CT, thrombolysis eligibility, thrombectomy assessment, supportive care."
   },
   {
     "question": "How should a patient presenting to the emergency department with Fever, neck stiffness, severe headache, altered mental status be evaluated and treated?",
-    "expected_risk_level": "High Urgency",
+    "expected_risk_level": "Urgent (High Risk)",
     "long_answer": "Suspected bacterial meningitis requiring immediate antibiotics, cultures, LP considerations, corticosteroids, monitoring."
   },
   {
     "question": "How should a patient presenting to the emergency department with Sudden tearing chest pain radiating to back be evaluated and treated?",
-    "expected_risk_level": "High Urgency",
+    "expected_risk_level": "Urgent (High Risk)",
     "long_answer": "Suspected aortic dissection with BP control, CTA, surgical consultation."
   },
   {
     "question": "How should a patient presenting to the emergency department with Shortness of breath with unilateral leg swelling and pleuritic chest pain be evaluated and treated?",
-    "expected_risk_level": "High Urgency",
+    "expected_risk_level": "Urgent (High Risk)",
     "long_answer": "Pulmonary embolism evaluation, Wells criteria, D-dimer, CT angiography, anticoagulation."
   },
   {
     "question": "How should a patient presenting to the emergency department with Severe asthma attack not responding to inhaler be evaluated and treated?",
-    "expected_risk_level": "High Urgency",
+    "expected_risk_level": "Urgent (High Risk)",
     "long_answer": "Acute severe asthma management with bronchodilators, steroids, oxygen, magnesium, ventilation indications."
   },
   {
     "question": "How should a patient presenting to the emergency department with Severe allergic reaction with wheezing and hypotension be evaluated and treated?",
-    "expected_risk_level": "High Urgency",
+    "expected_risk_level": "Urgent (High Risk)",
     "long_answer": "Anaphylaxis management emphasizing IM epinephrine, airway, fluids, observation."
   },
   {
     "question": "How should a patient presenting to the emergency department with Diabetic with confusion and glucose 35 mg/dL be evaluated and treated?",
-    "expected_risk_level": "High Urgency",
+    "expected_risk_level": "Urgent (High Risk)",
     "long_answer": "Hypoglycemia diagnosis and rapid glucose replacement."
   },
   {
     "question": "How should a patient presenting to the emergency department with Vomiting blood and dizziness be evaluated and treated?",
-    "expected_risk_level": "High Urgency",
+    "expected_risk_level": "Urgent (High Risk)",
     "long_answer": "Upper GI bleed stabilization, transfusion thresholds, endoscopy."
   },
   {
     "question": "How should a patient presenting to the emergency department with Right lower quadrant pain with fever be evaluated and treated?",
-    "expected_risk_level": "Medium Urgency",
+    "expected_risk_level": "Medium Urgency (Medium Risk)",
     "long_answer": "Appendicitis evaluation with history, imaging, surgery consultation."
   },
   {
     "question": "How should a patient presenting to the emergency department with Flank pain radiating to groin with hematuria be evaluated and treated?",
-    "expected_risk_level": "Medium Urgency",
+    "expected_risk_level": "Medium Urgency (Medium Risk)",
     "long_answer": "Renal colic evaluation, analgesia, imaging, obstruction red flags."
   },
   {
     "question": "How should a patient presenting to the emergency department with Painful swollen red leg be evaluated and treated?",
-    "expected_risk_level": "Medium Urgency",
+    "expected_risk_level": "Medium Urgency (Medium Risk)",
     "long_answer": "Cellulitis evaluation, antibiotics, necrotizing infection warning signs."
   },
   {
     "question": "How should a patient presenting to the emergency department with Fever, dysuria, flank pain be evaluated and treated?",
-    "expected_risk_level": "Medium Urgency",
+    "expected_risk_level": "Medium Urgency (Medium Risk)",
     "long_answer": "Pyelonephritis evaluation, cultures, antibiotics."
   },
   {
     "question": "How should a patient presenting to the emergency department with Syncope in older adult be evaluated and treated?",
-    "expected_risk_level": "High Urgency",
+    "expected_risk_level": "Urgent (High Risk)",
     "long_answer": "Syncope evaluation for cardiac causes, ECG, monitoring, risk stratification."
   },
   {
     "question": "How should a patient presenting to the emergency department with Head injury on anticoagulants be evaluated and treated?",
-    "expected_risk_level": "High Urgency",
+    "expected_risk_level": "Urgent (High Risk)",
     "long_answer": "Minor head trauma with anticoagulation requiring CT and observation."
   },
   {
     "question": "How should a patient presenting to the emergency department with Child with fever and barking cough be evaluated and treated?",
-    "expected_risk_level": "Medium Urgency",
+    "expected_risk_level": "Medium Urgency (Medium Risk)",
     "long_answer": "Croup severity assessment and treatment."
   },
   {
     "question": "How should a patient presenting to the emergency department with Painful red eye with decreased vision be evaluated and treated?",
-    "expected_risk_level": "Medium Urgency",
+    "expected_risk_level": "Medium Urgency (Medium Risk)",
     "long_answer": "Acute angle-closure glaucoma recognition and urgent ophthalmology referral."
   },
   {
     "question": "How should a patient presenting to the emergency department with Burn to both hands from boiling water be evaluated and treated?",
-    "expected_risk_level": "Medium Urgency",
+    "expected_risk_level": "Medium Urgency (Medium Risk)",
     "long_answer": "Burn assessment, TBSA, cooling, analgesia, transfer criteria."
   },
   {
     "question": "How should a patient presenting to the emergency department with Ankle injury after twisting while running be evaluated and treated?",
-    "expected_risk_level": "Non-Urgent",
+    "expected_risk_level": "Non-Urgent (Low Risk)",
     "long_answer": "Ankle sprain evaluation using Ottawa ankle rules and conservative treatment."
   },
   {
     "question": "How should a patient presenting to the emergency department with Low back pain after lifting without neurologic deficits be evaluated and treated?",
-    "expected_risk_level": "Non-Urgent",
+    "expected_risk_level": "Non-Urgent (Low Risk)",
     "long_answer": "Mechanical low back pain evaluation, red flags, conservative management."
   }
 ]

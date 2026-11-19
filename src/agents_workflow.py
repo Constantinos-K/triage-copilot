@@ -10,12 +10,22 @@ from langgraph.graph import StateGraph, START, END
 from src.config import Config
 from src.db.vector_retrieval import similarity_search
 from src.red_flags import check_red_flags
+from src.triage_levels import ALLOWED_LEVELS_PROMPT, TriageLevel, coerce_level
 
 #client = genai.Client(api_key=Config.GEMINI_KEY)
 client = OpenAI(
-    api_key=Config.DEEPSEEK_KEY,       
-    base_url="https://api.deepseek.com" 
+    api_key=Config.DEEPSEEK_KEY,
+    base_url="https://api.deepseek.com"
 )
+
+# How many times the auditor may send a case back to the classifier before the graph gives up.
+# Each lap costs two LLM calls (classify + audit), so this caps a rejected case at 3 of each.
+MAX_AUDIT_REVISIONS = 2
+
+# Minimum cosine similarity a Merck Manual passage must reach to be used as grounding. Strict on
+# purpose: a weak match is worse than no match, because the classifier will cite it as if it were
+# relevant. Below this the graph classifies unreferenced and says so in the response.
+SIMILARITY_THRESHOLD = 0.7
 
 # State definition
 class TriageState(TypedDict):
@@ -23,10 +33,15 @@ class TriageState(TypedDict):
     raw_clinical_notes: str                              
     structured_vitals: Dict[str, Any]                    
     retrieved_context: List[Dict[str, Any]]              
-    assigned_triage_level: str                           
-    clinical_justification: str                          
-    critic_feedback: str                                 
-    review_passed: bool                                  
+    assigned_triage_level: TriageLevel                   # always canonical - coerced in Node 3
+    clinical_justification: str
+    critic_feedback: str
+    review_passed: bool
+    audit_revisions: int                                 # times the auditor sent the case back to Node 3
+    triggered_red_flags: List[str]                       # deterministic rules that matched (see red_flags.py)
+    red_flag_override: bool                              # True only if a matched rule actually raised the level
+    audit_unresolved: bool                               # True if the loop hit its cap while still rejected
+    reference_match_found: bool                          # False if nothing cleared SIMILARITY_THRESHOLD
 
 # Node 1: Clinical Case Formulation
 def clinical_case_formulation_node(state: TriageState) -> Dict[str, Any]:
@@ -72,8 +87,18 @@ def similarity_matcher_node(state: TriageState) -> Dict[str, Any]:
         f"Onset: {vitals.get('onset_duration', 'unknown')}"
     )
 
-    matches = similarity_search(query_text=search_query, limit=3, threshold=0.30) # ******************** INCREASE THRESHOLD? ***************************
-    return {"retrieved_context": matches}
+    matches = similarity_search(query_text=search_query, limit=3, threshold=SIMILARITY_THRESHOLD) or []
+
+    if not matches:
+        # Not an error: a strict threshold is supposed to return nothing rather than feed the
+        # classifier loosely-related passages it would then cite as grounding.
+        print(f"[Node 2] No passages cleared the {SIMILARITY_THRESHOLD:.2f} similarity threshold - "
+              f"classifying without reference grounding.")
+        return {"retrieved_context": [], "reference_match_found": False}
+
+    scores = ", ".join(f"{m.get('similarity', 0.0):.3f}" for m in matches)
+    print(f"[Node 2] Retrieved {len(matches)} passage(s) above {SIMILARITY_THRESHOLD:.2f}. Similarity: {scores}")
+    return {"retrieved_context": matches, "reference_match_found": True}
 
 # Node 3: Risk Classifier
 def risk_classifier_node(state: TriageState) -> Dict[str, Any]:
@@ -81,16 +106,28 @@ def risk_classifier_node(state: TriageState) -> Dict[str, Any]:
     
     formatted_references = ""
     for i, profile in enumerate(state['retrieved_context'], 1):
-        formatted_references += f"\nReference Profile #{i}\nClinical Insight: {profile['long_answer']}\n"
-        
+        # Surfacing the score lets the classifier weight a 0.71 match less heavily than a 0.95 one.
+        formatted_references += (
+            f"\nReference Profile #{i} (similarity: {profile.get('similarity', 0.0):.2f})\n"
+            f"Clinical Insight: {profile['long_answer']}\n"
+        )
+
+    # Told explicitly, rather than left to infer from an empty section, so it reasons from general
+    # clinical knowledge and flags the gap instead of inventing a citation.
+    no_reference_notice = (
+        "\nNOTE: No reference passage in the knowledge base was similar enough to this presentation "
+        "to be used as grounding. Reason from general clinical knowledge, lean conservative, and "
+        "state in your justification that no supporting literature was retrieved."
+    )
+
     # If looping back, check if the auditor left feedback instructions
     feedback_context = f"\nPREVIOUS AUDIT REJECTION FEEDBACK: {state.get('critic_feedback')}\nPlease adjust your logic based on this correction." if state.get('critic_feedback') else ""
 
     prompt = f"""
-    You are a senior triage classifier. Assign a target triage designation: Medium Urgency, Urgent, or Non-Urgent.
+    You are a senior triage classifier. Assign exactly one of these triage designations: {ALLOWED_LEVELS_PROMPT}.
     Provide a thorough, professional clinical justification based on the patient parameters and reference profiles.
     Pay particular attention to symptom onset/duration: many conditions (e.g. stroke, MI, sepsis) have time-critical
-    treatment windows, so the same symptoms can warrant a different urgency depending on how long ago they started.{feedback_context}
+    treatment windows, so the same symptoms can warrant a different urgency depending on how long ago they started.{no_reference_notice if not formatted_references else ""}{feedback_context}
 
     [Patient Data]
     Vitals/Symptoms: {state['structured_vitals']}
@@ -100,7 +137,7 @@ def risk_classifier_node(state: TriageState) -> Dict[str, Any]:
 
     Return a strict JSON object with exactly these keys:
     {{
-        "assigned_triage_level": "Medium Urgency (Medium Risk)" or "Urgent (High Risk)" or "Non-Urgent (Low Risk)",
+        "assigned_triage_level": {ALLOWED_LEVELS_PROMPT},
         "clinical_justification": "Your professional clinical reasoning."
     }}
     """
@@ -131,9 +168,22 @@ def risk_classifier_node(state: TriageState) -> Dict[str, Any]:
     print("===================================================================\n")
     #res_json = json.loads(response.text)
     res_json = json.loads(raw_content)
+
+    # A level already sitting in state means the auditor bounced this case back here - count it.
+    is_revision = bool(state.get("assigned_triage_level"))
+    revisions = state.get("audit_revisions", 0) + (1 if is_revision else 0)
+
+    # The prompt asks for one of three exact strings; this is what enforces it. Everything
+    # downstream (red-flag ranking, the API response) can now assume a canonical value.
+    raw_level = res_json["assigned_triage_level"]
+    level = coerce_level(raw_level)
+    if level.value != raw_level:
+        print(f"[Node 3] Non-canonical level {raw_level!r} from model, coerced to {level.value!r}.")
+
     return {
-        "assigned_triage_level": res_json["assigned_triage_level"],
-        "clinical_justification": res_json["clinical_justification"]
+        "assigned_triage_level": level,
+        "clinical_justification": res_json["clinical_justification"],
+        "audit_revisions": revisions
     }
 
 # Node 4: Auditor (Guardrail via Loop Control)
@@ -182,38 +232,69 @@ def red_flag_guard_node(state: TriageState) -> Dict[str, Any]:
 
     vitals = state.get("structured_vitals", {}) or {}
     current_level = state.get("assigned_triage_level", "")
+    # clinical_justification is left exactly as the classifier produced it - the three conditions
+    # below are surfaced as their own structured fields instead of appended text, so the UI can
+    # render them as distinct callouts and the raw justification stays uncontaminated for anything
+    # (e.g. the Ragas eval script) that scores it as the model's own reasoning.
     upgraded_level, triggered = check_red_flags(
         raw_notes=state.get("raw_clinical_notes", ""),
         onset_duration=vitals.get("onset_duration"),
         current_level=current_level,
     )
 
+    reference_match_found = state.get("reference_match_found", True)
+    if not reference_match_found:
+        print("[Red-Flag Guard] Note: classified without reference grounding.")
+
+    # Reaching this node while still rejected means the correction loop hit its cap.
+    audit_unresolved = state.get("review_passed") is False
+    if audit_unresolved:
+        print(f"[Red-Flag Guard] Note: unresolved audit. Last objection: "
+              f"{state.get('critic_feedback') or 'not specified'}")
+
+    base_fields = {
+        "triggered_red_flags": triggered,
+        "audit_unresolved": audit_unresolved,
+        "reference_match_found": reference_match_found,
+        # Only meaningful when audit_unresolved is True - the auditor's prompt asks it to leave
+        # this blank on a pass, so a resolved case should have nothing here to show.
+        "critic_feedback": state.get("critic_feedback") or None,
+    }
+
+    # Always surface what matched, even when no override was needed - the UI shows these either way.
     if not triggered:
-        return {}
+        return {**base_fields, "red_flag_override": False}
 
     if upgraded_level == current_level:
         print(f"[Red-Flag Guard] Triggered but already at/above floor: {', '.join(triggered)}")
-        return {}
+        return {**base_fields, "red_flag_override": False}
 
     print(f"[Red-Flag Guard] Overriding '{current_level}' -> '{upgraded_level}'. Triggered: {', '.join(triggered)}")
-    override_note = (
-        f"\n\n[Deterministic Safety Override] Pattern-matched red flag(s): {', '.join(triggered)}. "
-        f"Triage level enforced at minimum '{upgraded_level}' independent of model output."
-    )
     return {
+        **base_fields,
         "assigned_triage_level": upgraded_level,
-        "clinical_justification": state.get("clinical_justification", "") + override_note,
+        "red_flag_override": True,
     }
 
 # STEP 6: Graph Compilation with Router Loop
 def auditor_routing_logic(state: TriageState):
     # This function reads the state to determine where to go next
-    if state["review_passed"] is False:
-        print("[Audit Triggered] Level rejected! Forcing self-correction loop back to Node 3.")
-        return "classify_risk"
-    else:
+    if state.get("review_passed") is not False:
         print("[Audit Passed] Proceeding to deterministic red-flag guard.")
         return "red_flag_guard"
+
+    # Bail out rather than loop forever: an auditor that keeps rejecting is not converging, and
+    # every extra lap costs two more paid LLM calls. The deterministic guard still runs, so the
+    # unresolved case exits through the safety floor rather than escaping unchecked.
+    revisions = state.get("audit_revisions", 0)
+    if revisions >= MAX_AUDIT_REVISIONS:
+        print(f"[Audit Unresolved] Still rejected after {revisions} revision(s) - "
+              f"stopping the correction loop and deferring to the red-flag guard.")
+        return "red_flag_guard"
+
+    print(f"[Audit Triggered] Level rejected! Forcing self-correction loop back to Node 3 "
+          f"(revision {revisions + 1} of {MAX_AUDIT_REVISIONS}).")
+    return "classify_risk"
 
 workflow = StateGraph(TriageState)
 
@@ -233,7 +314,8 @@ workflow.add_edge("classify_risk", "audit_safety")
 # Attach the Conditional Edge Loop to Node 4
 workflow.add_conditional_edges(
     "audit_safety",
-    auditor_routing_logic,
+    auditor_routing_logic, # the decision function that determines the next node based on the state.
+                           # The returned string from this function represents the next node to transition to in the graph.
     {
         "classify_risk": "classify_risk",
         "red_flag_guard": "red_flag_guard"

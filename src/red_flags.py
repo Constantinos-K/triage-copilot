@@ -11,7 +11,9 @@ presentations (e.g. "one side of his mouth is drooping" instead of "facial droop
 will not trigger these rules and rely on the LLM pipeline to catch them.
 """
 import re
-from typing import List, Optional, Tuple
+from typing import List, Optional, Tuple, Union
+
+from src.triage_levels import RANK, TriageLevel
 
 _ONSET_UNIT_MINUTES = {
     "minute": 1, "minutes": 1, "min": 1, "mins": 1,
@@ -29,7 +31,7 @@ RED_FLAG_RULES = [
             re.IGNORECASE,
         ),
         "max_onset_minutes": 270,  # ~4.5h IV tPA window
-        "min_level": "Urgent (High Risk)",
+        "min_level": TriageLevel.URGENT,
     },
     {
         "name": "Acute Coronary Syndrome",
@@ -38,7 +40,7 @@ RED_FLAG_RULES = [
             re.IGNORECASE,
         ),
         "max_onset_minutes": 720,
-        "min_level": "Urgent (High Risk)",
+        "min_level": TriageLevel.URGENT,
     },
     {
         "name": "Anaphylaxis",
@@ -48,7 +50,7 @@ RED_FLAG_RULES = [
             re.IGNORECASE,
         ),
         "max_onset_minutes": 120,
-        "min_level": "Urgent (High Risk)",
+        "min_level": TriageLevel.URGENT,
     },
     {
         "name": "Possible Sepsis (fever + altered mentation)",
@@ -58,7 +60,7 @@ RED_FLAG_RULES = [
             re.IGNORECASE,
         ),
         "max_onset_minutes": 1440,
-        "min_level": "Urgent (High Risk)",
+        "min_level": TriageLevel.URGENT,
     },
     {
         "name": "Aortic Dissection",
@@ -67,22 +69,32 @@ RED_FLAG_RULES = [
             re.IGNORECASE,
         ),
         "max_onset_minutes": 720,
-        "min_level": "Urgent (High Risk)",
+        "min_level": TriageLevel.URGENT,
     },
 ]
 
 
-def _level_rank(level: Optional[str]) -> int:
-    """Non-Urgent < Medium Urgency < Urgent. Unrecognized/missing levels rank lowest."""
+def _level_rank(level: Optional[Union[str, TriageLevel]]) -> int:
+    """Non-Urgent < Medium Urgency < Urgent. Unrecognized/missing levels rank lowest.
+
+    Note this deliberately does NOT use triage_levels.coerce_level, which resolves unknown input
+    upward to URGENT. Here the fail-safe direction is the opposite: an unrecognized incoming level
+    must rank below everything so the red-flag rules still fire, rather than being mistaken for
+    Urgent and silently exempting the case from the safety floor.
+    """
     if not level:
         return -1
+    if isinstance(level, TriageLevel):
+        return RANK[level]
+
     lowered = level.lower()
+    # "Non-Urgent" contains "urgent", so it has to be tested first.
     if "non-urgent" in lowered:
-        return 0
+        return RANK[TriageLevel.NON_URGENT]
     if "medium" in lowered:
-        return 1
+        return RANK[TriageLevel.MEDIUM]
     if "urgent" in lowered:
-        return 2
+        return RANK[TriageLevel.URGENT]
     return -1
 
 
@@ -103,7 +115,11 @@ def _parse_onset_minutes(onset_text: Optional[str]) -> Optional[int]:
     return int(match.group(1)) * _ONSET_UNIT_MINUTES[match.group(2)]
 
 
-def check_red_flags(raw_notes: str, onset_duration: Optional[str], current_level: str) -> Tuple[str, List[str]]:
+def check_red_flags(
+    raw_notes: str,
+    onset_duration: Optional[str],
+    current_level: Union[str, TriageLevel],
+) -> Tuple[Union[str, TriageLevel], List[str]]:
     """Checks raw_notes against RED_FLAG_RULES and enforces a minimum triage level.
 
     Returns (level, triggered_rule_names) where level is current_level unchanged
