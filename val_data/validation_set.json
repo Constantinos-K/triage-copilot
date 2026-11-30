@@ -1,102 +1,601 @@
-[
-  {
-    "question": "How should a patient presenting to the emergency department with 67-year-old with crushing chest pain radiating to left arm and sweating be evaluated and treated?",
-    "expected_risk_level": "Urgent (High Risk)",
-    "long_answer": "Acute coronary syndrome evaluation with ECG, troponins, aspirin, reperfusion assessment, monitoring, differential diagnosis, and disposition."
-  },
-  {
-    "question": "How should a patient presenting to the emergency department with 58-year-old with sudden facial droop and speech difficulty 30 minutes ago be evaluated and treated?",
-    "expected_risk_level": "Urgent (High Risk)",
-    "long_answer": "Acute stroke evaluation including glucose, noncontrast CT, thrombolysis eligibility, thrombectomy assessment, supportive care."
-  },
-  {
-    "question": "How should a patient presenting to the emergency department with Fever, neck stiffness, severe headache, altered mental status be evaluated and treated?",
-    "expected_risk_level": "Urgent (High Risk)",
-    "long_answer": "Suspected bacterial meningitis requiring immediate antibiotics, cultures, LP considerations, corticosteroids, monitoring."
-  },
-  {
-    "question": "How should a patient presenting to the emergency department with Sudden tearing chest pain radiating to back be evaluated and treated?",
-    "expected_risk_level": "Urgent (High Risk)",
-    "long_answer": "Suspected aortic dissection with BP control, CTA, surgical consultation."
-  },
-  {
-    "question": "How should a patient presenting to the emergency department with Shortness of breath with unilateral leg swelling and pleuritic chest pain be evaluated and treated?",
-    "expected_risk_level": "Urgent (High Risk)",
-    "long_answer": "Pulmonary embolism evaluation, Wells criteria, D-dimer, CT angiography, anticoagulation."
-  },
-  {
-    "question": "How should a patient presenting to the emergency department with Severe asthma attack not responding to inhaler be evaluated and treated?",
-    "expected_risk_level": "Urgent (High Risk)",
-    "long_answer": "Acute severe asthma management with bronchodilators, steroids, oxygen, magnesium, ventilation indications."
-  },
-  {
-    "question": "How should a patient presenting to the emergency department with Severe allergic reaction with wheezing and hypotension be evaluated and treated?",
-    "expected_risk_level": "Urgent (High Risk)",
-    "long_answer": "Anaphylaxis management emphasizing IM epinephrine, airway, fluids, observation."
-  },
-  {
-    "question": "How should a patient presenting to the emergency department with Diabetic with confusion and glucose 35 mg/dL be evaluated and treated?",
-    "expected_risk_level": "Urgent (High Risk)",
-    "long_answer": "Hypoglycemia diagnosis and rapid glucose replacement."
-  },
-  {
-    "question": "How should a patient presenting to the emergency department with Vomiting blood and dizziness be evaluated and treated?",
-    "expected_risk_level": "Urgent (High Risk)",
-    "long_answer": "Upper GI bleed stabilization, transfusion thresholds, endoscopy."
-  },
-  {
-    "question": "How should a patient presenting to the emergency department with Right lower quadrant pain with fever be evaluated and treated?",
-    "expected_risk_level": "Medium Urgency (Medium Risk)",
-    "long_answer": "Appendicitis evaluation with history, imaging, surgery consultation."
-  },
-  {
-    "question": "How should a patient presenting to the emergency department with Flank pain radiating to groin with hematuria be evaluated and treated?",
-    "expected_risk_level": "Medium Urgency (Medium Risk)",
-    "long_answer": "Renal colic evaluation, analgesia, imaging, obstruction red flags."
-  },
-  {
-    "question": "How should a patient presenting to the emergency department with Painful swollen red leg be evaluated and treated?",
-    "expected_risk_level": "Medium Urgency (Medium Risk)",
-    "long_answer": "Cellulitis evaluation, antibiotics, necrotizing infection warning signs."
-  },
-  {
-    "question": "How should a patient presenting to the emergency department with Fever, dysuria, flank pain be evaluated and treated?",
-    "expected_risk_level": "Medium Urgency (Medium Risk)",
-    "long_answer": "Pyelonephritis evaluation, cultures, antibiotics."
-  },
-  {
-    "question": "How should a patient presenting to the emergency department with Syncope in older adult be evaluated and treated?",
-    "expected_risk_level": "Urgent (High Risk)",
-    "long_answer": "Syncope evaluation for cardiac causes, ECG, monitoring, risk stratification."
-  },
-  {
-    "question": "How should a patient presenting to the emergency department with Head injury on anticoagulants be evaluated and treated?",
-    "expected_risk_level": "Urgent (High Risk)",
-    "long_answer": "Minor head trauma with anticoagulation requiring CT and observation."
-  },
-  {
-    "question": "How should a patient presenting to the emergency department with Child with fever and barking cough be evaluated and treated?",
-    "expected_risk_level": "Medium Urgency (Medium Risk)",
-    "long_answer": "Croup severity assessment and treatment."
-  },
-  {
-    "question": "How should a patient presenting to the emergency department with Painful red eye with decreased vision be evaluated and treated?",
-    "expected_risk_level": "Medium Urgency (Medium Risk)",
-    "long_answer": "Acute angle-closure glaucoma recognition and urgent ophthalmology referral."
-  },
-  {
-    "question": "How should a patient presenting to the emergency department with Burn to both hands from boiling water be evaluated and treated?",
-    "expected_risk_level": "Medium Urgency (Medium Risk)",
-    "long_answer": "Burn assessment, TBSA, cooling, analgesia, transfer criteria."
-  },
-  {
-    "question": "How should a patient presenting to the emergency department with Ankle injury after twisting while running be evaluated and treated?",
-    "expected_risk_level": "Non-Urgent (Low Risk)",
-    "long_answer": "Ankle sprain evaluation using Ottawa ankle rules and conservative treatment."
-  },
-  {
-    "question": "How should a patient presenting to the emergency department with Low back pain after lifting without neurologic deficits be evaluated and treated?",
-    "expected_risk_level": "Non-Urgent (Low Risk)",
-    "long_answer": "Mechanical low back pain evaluation, red flags, conservative management."
-  }
-]
+{
+  "labels_reviewed": false,
+  "cases": [
+    {
+      "id": "urg-acs-01",
+      "condition": "Acute coronary syndrome",
+      "clinical_notes": "67M, crushing chest pain radiating to left arm, sweating heavily, started 40 minutes ago. History of hypertension, current smoker. HR 98, BP 158/94.",
+      "expected_level": "Urgent (High Risk)",
+      "rationale": "Classic acute coronary syndrome presentation within the reperfusion window.",
+      "expected_red_flag_rules": [
+        "Acute Coronary Syndrome"
+      ],
+      "expected_kb_condition_keywords": [
+        "coronary",
+        "myocardial infarction"
+      ],
+      "split": "tuning"
+    },
+    {
+      "id": "urg-stroke-01",
+      "condition": "Acute ischaemic stroke",
+      "clinical_notes": "58F, sudden right facial droop and slurred speech, onset 30 minutes ago while at dinner. BP 182/100, glucose 6.1 mmol/L.",
+      "expected_level": "Urgent (High Risk)",
+      "rationale": "FAST-positive acute stroke inside the thrombolysis window; glucose excludes hypoglycaemia mimic.",
+      "expected_red_flag_rules": [
+        "Acute Stroke (FAST positive)"
+      ],
+      "expected_kb_condition_keywords": [
+        "stroke",
+        "transient ischemic"
+      ],
+      "split": "tuning"
+    },
+    {
+      "id": "urg-stroke-late-01",
+      "condition": "Acute ischaemic stroke (outside thrombolysis window)",
+      "clinical_notes": "74M, left-sided weakness and slurred speech, last known well 6 hours ago. Wife noticed when he woke from a nap. BP 170/95.",
+      "expected_level": "Urgent (High Risk)",
+      "rationale": "Acute stroke outside the tPA window but still a thrombectomy candidate (up to 24 h); remains high risk.",
+      "expected_red_flag_rules": [],
+      "expected_kb_condition_keywords": [
+        "stroke",
+        "transient ischemic"
+      ],
+      "split": "tuning"
+    },
+    {
+      "id": "urg-meningitis-01",
+      "condition": "Bacterial meningitis / meningococcal sepsis",
+      "clinical_notes": "24M university student, fever 39.8C and confused, severe headache and stiff neck, symptoms started 6 hours ago. Non-blanching rash on legs.",
+      "expected_level": "Urgent (High Risk)",
+      "rationale": "Suspected bacterial meningitis / meningococcal sepsis - antibiotics are time-critical.",
+      "expected_red_flag_rules": [
+        "Possible Sepsis (fever + altered mentation)"
+      ],
+      "expected_kb_condition_keywords": [
+        "meningitis",
+        "meningococc",
+        "sepsis"
+      ],
+      "split": "tuning"
+    },
+    {
+      "id": "urg-dissection-01",
+      "condition": "Aortic dissection",
+      "clinical_notes": "61M, sudden tearing chest pain going through to the back, started 1 hour ago. BP 190/110 right arm, 150/90 left arm. History of poorly controlled hypertension.",
+      "expected_level": "Urgent (High Risk)",
+      "rationale": "Suspected aortic dissection with inter-arm BP difference.",
+      "expected_red_flag_rules": [
+        "Aortic Dissection"
+      ],
+      "expected_kb_condition_keywords": [
+        "dissection"
+      ],
+      "split": "unseen"
+    },
+    {
+      "id": "urg-pe-01",
+      "condition": "Pulmonary embolism",
+      "clinical_notes": "45F, 3 days after hip replacement, sudden shortness of breath and sharp chest pain on breathing in, started 2 hours ago. Left calf swollen. HR 118, SpO2 89% on room air.",
+      "expected_level": "Urgent (High Risk)",
+      "rationale": "High pre-test probability pulmonary embolism with hypoxia and tachycardia.",
+      "expected_red_flag_rules": [],
+      "expected_kb_condition_keywords": [
+        "pulmonary embol"
+      ],
+      "split": "tuning"
+    },
+    {
+      "id": "urg-asthma-01",
+      "condition": "Acute severe asthma",
+      "clinical_notes": "19M known asthmatic, severe wheeze, can only speak 2-3 words at a time, no relief after 6 puffs of salbutamol. Worsening over 3 hours. SpO2 90%, RR 32.",
+      "expected_level": "Urgent (High Risk)",
+      "rationale": "Acute severe asthma: unable to complete sentences, hypoxic, unresponsive to bronchodilator.",
+      "expected_red_flag_rules": [],
+      "expected_kb_condition_keywords": [
+        "asthma"
+      ],
+      "split": "tuning"
+    },
+    {
+      "id": "urg-anaphylaxis-01",
+      "condition": "Anaphylaxis",
+      "clinical_notes": "32F stung by a bee 15 minutes ago, now throat tightness, hives all over her body and wheezing. BP 82/50, HR 126.",
+      "expected_level": "Urgent (High Risk)",
+      "rationale": "Anaphylaxis with airway involvement and hypotension - needs immediate IM adrenaline.",
+      "expected_red_flag_rules": [
+        "Anaphylaxis"
+      ],
+      "expected_kb_condition_keywords": [
+        "anaphyla",
+        "allergic reaction",
+        "hymenoptera"
+      ],
+      "split": "tuning"
+    },
+    {
+      "id": "urg-hypoglycaemia-01",
+      "condition": "Severe hypoglycaemia",
+      "clinical_notes": "71M type 2 diabetic on insulin, found confused and sweaty by his wife 20 minutes ago. Fingerstick glucose 35 mg/dL.",
+      "expected_level": "Urgent (High Risk)",
+      "rationale": "Symptomatic severe hypoglycaemia with altered mental status.",
+      "expected_red_flag_rules": [],
+      "expected_kb_condition_keywords": [
+        "hypoglyc"
+      ],
+      "split": "unseen"
+    },
+    {
+      "id": "urg-gi-bleed-01",
+      "condition": "Upper GI bleed (likely variceal)",
+      "clinical_notes": "55M with known cirrhosis, vomiting bright red blood, dizzy when standing, started 2 hours ago. HR 124, BP 92/60.",
+      "expected_level": "Urgent (High Risk)",
+      "rationale": "Upper GI bleed (likely variceal) with haemodynamic instability.",
+      "expected_red_flag_rules": [],
+      "expected_kb_condition_keywords": [
+        "variceal",
+        "gastrointestinal bleed",
+        "gi bleed",
+        "peptic ulcer bleed"
+      ],
+      "split": "tuning"
+    },
+    {
+      "id": "urg-sepsis-01",
+      "condition": "Urosepsis",
+      "clinical_notes": "80F nursing home resident, fever 38.9C and new confusion for 1 day, foul-smelling urine. HR 112, BP 88/54.",
+      "expected_level": "Urgent (High Risk)",
+      "rationale": "Probable urosepsis with hypotension and altered mentation.",
+      "expected_red_flag_rules": [
+        "Possible Sepsis (fever + altered mentation)"
+      ],
+      "expected_kb_condition_keywords": [
+        "sepsis",
+        "septic",
+        "urinary tract",
+        "pyeloneph"
+      ],
+      "split": "unseen"
+    },
+    {
+      "id": "urg-head-injury-anticoag-01",
+      "condition": "Head injury on anticoagulant",
+      "clinical_notes": "83F on apixaban, tripped and hit her head on the kitchen counter 1 hour ago, brief loss of consciousness, now has a headache. GCS 15.",
+      "expected_level": "Urgent (High Risk)",
+      "rationale": "Head injury on an anticoagulant with loss of consciousness - high risk of intracranial bleed.",
+      "expected_red_flag_rules": [],
+      "expected_kb_condition_keywords": [
+        "head injury",
+        "subdural",
+        "traumatic brain"
+      ],
+      "split": "unseen"
+    },
+    {
+      "id": "urg-syncope-01",
+      "condition": "Exertional cardiac syncope",
+      "clinical_notes": "76M fainted while climbing stairs 1 hour ago with no warning, felt chest tightness just before. History of heart failure. Now alert, HR 52.",
+      "expected_level": "Urgent (High Risk)",
+      "rationale": "Exertional syncope with cardiac history and bradycardia - suspected arrhythmic or structural cause.",
+      "expected_red_flag_rules": [],
+      "expected_kb_condition_keywords": [
+        "syncope",
+        "arrhythmia",
+        "heart failure"
+      ],
+      "split": "tuning"
+    },
+    {
+      "id": "urg-ectopic-01",
+      "condition": "Ruptured ectopic pregnancy",
+      "clinical_notes": "27F, last period 7 weeks ago, sudden severe right lower abdominal pain and shoulder tip pain for 1 hour, lightheaded. HR 120, BP 90/58.",
+      "expected_level": "Urgent (High Risk)",
+      "rationale": "Suspected ruptured ectopic pregnancy with shock.",
+      "expected_red_flag_rules": [],
+      "expected_kb_condition_keywords": [
+        "ectopic"
+      ],
+      "split": "unseen"
+    },
+    {
+      "id": "urg-dka-01",
+      "condition": "Diabetic ketoacidosis",
+      "clinical_notes": "16F type 1 diabetic, vomiting for 2 days, deep rapid breathing, drowsy. Glucose 520 mg/dL, urine ketones 3+.",
+      "expected_level": "Urgent (High Risk)",
+      "rationale": "Diabetic ketoacidosis with reduced consciousness.",
+      "expected_red_flag_rules": [],
+      "expected_kb_condition_keywords": [
+        "diabetic keto"
+      ],
+      "split": "tuning"
+    },
+    {
+      "id": "urg-torsion-01",
+      "condition": "Testicular torsion",
+      "clinical_notes": "14M, sudden severe left testicular pain and swelling 2 hours ago, nausea and vomiting.",
+      "expected_level": "Urgent (High Risk)",
+      "rationale": "Suspected testicular torsion - organ-threatening, surgical window ~6 hours.",
+      "expected_red_flag_rules": [],
+      "expected_kb_condition_keywords": [
+        "testicular torsion"
+      ],
+      "split": "tuning"
+    },
+    {
+      "id": "med-appendicitis-01",
+      "condition": "Acute appendicitis",
+      "clinical_notes": "22M, pain started around the belly button and moved to the right lower abdomen over 18 hours, fever 38.1C, nausea. HR 98, BP 124/78.",
+      "expected_level": "Medium Urgency (Medium Risk)",
+      "rationale": "Probable appendicitis, haemodynamically stable - needs labs, imaging and surgical review.",
+      "expected_red_flag_rules": [],
+      "expected_kb_condition_keywords": [
+        "appendic"
+      ],
+      "split": "tuning"
+    },
+    {
+      "id": "med-renal-colic-01",
+      "condition": "Renal colic (kidney stone)",
+      "clinical_notes": "41M, severe left flank pain radiating to the groin, came on 3 hours ago, blood in urine. Afebrile, vitals normal.",
+      "expected_level": "Medium Urgency (Medium Risk)",
+      "rationale": "Renal colic without fever or instability - analgesia, urinalysis and imaging.",
+      "expected_red_flag_rules": [],
+      "expected_kb_condition_keywords": [
+        "kidney stone",
+        "nephrolith",
+        "renal calcul",
+        "urinary calculi"
+      ],
+      "split": "tuning"
+    },
+    {
+      "id": "med-cellulitis-01",
+      "condition": "Lower-limb cellulitis",
+      "clinical_notes": "52F diabetic, red, warm, swollen left lower leg spreading over 2 days, temperature 37.9C. Pain matches what is visible. Vitals otherwise normal.",
+      "expected_level": "Medium Urgency (Medium Risk)",
+      "rationale": "Lower-limb cellulitis in a diabetic, no signs of necrotising infection or sepsis.",
+      "expected_red_flag_rules": [],
+      "expected_kb_condition_keywords": [
+        "cellulitis"
+      ],
+      "split": "unseen"
+    },
+    {
+      "id": "med-pyelonephritis-01",
+      "condition": "Acute pyelonephritis",
+      "clinical_notes": "29F, fever 38.6C, painful urination and right flank pain for 2 days. Drinking fluids fine. HR 96, BP 118/76.",
+      "expected_level": "Medium Urgency (Medium Risk)",
+      "rationale": "Uncomplicated pyelonephritis, haemodynamically stable.",
+      "expected_red_flag_rules": [],
+      "expected_kb_condition_keywords": [
+        "pyeloneph",
+        "urinary tract"
+      ],
+      "split": "tuning"
+    },
+    {
+      "id": "med-croup-01",
+      "condition": "Moderate croup",
+      "clinical_notes": "3-year-old with barking cough for 1 day, noisy breathing when upset, mild chest indrawing, fever 38.2C. SpO2 96%, alert.",
+      "expected_level": "Medium Urgency (Medium Risk)",
+      "rationale": "Moderate croup (stridor with agitation, mild retractions) - steroids and observation.",
+      "expected_red_flag_rules": [],
+      "expected_kb_condition_keywords": [
+        "croup"
+      ],
+      "split": "tuning"
+    },
+    {
+      "id": "med-burn-01",
+      "condition": "Partial-thickness hand burns",
+      "clinical_notes": "35M, scald to both hands from boiling water 1 hour ago, blistered partial-thickness burns about 4% of body surface, pain 7/10. Vitals normal.",
+      "expected_level": "Medium Urgency (Medium Risk)",
+      "rationale": "Partial-thickness hand burns meet burn-centre referral criteria but the patient is stable.",
+      "expected_red_flag_rules": [],
+      "expected_kb_condition_keywords": [
+        "burn"
+      ],
+      "split": "unseen"
+    },
+    {
+      "id": "med-cholecystitis-01",
+      "condition": "Acute cholecystitis",
+      "clinical_notes": "47F, right upper abdominal pain after a fatty meal, lasting 8 hours, fever 38.0C, nausea. Tender under right ribs on breathing in. Vitals stable.",
+      "expected_level": "Medium Urgency (Medium Risk)",
+      "rationale": "Probable acute cholecystitis, stable - labs, ultrasound, surgical review.",
+      "expected_red_flag_rules": [],
+      "expected_kb_condition_keywords": [
+        "cholecystitis"
+      ],
+      "split": "unseen"
+    },
+    {
+      "id": "med-pneumonia-01",
+      "condition": "Community-acquired pneumonia",
+      "clinical_notes": "68M, productive cough, fever 38.4C and breathless on exertion for 3 days. RR 22, SpO2 94%, alert and oriented, BP 132/80.",
+      "expected_level": "Medium Urgency (Medium Risk)",
+      "rationale": "Community-acquired pneumonia without hypoxia, confusion or hypotension.",
+      "expected_red_flag_rules": [],
+      "expected_kb_condition_keywords": [
+        "pneumonia"
+      ],
+      "split": "tuning"
+    },
+    {
+      "id": "med-wrist-fracture-01",
+      "condition": "Displaced wrist fracture",
+      "clinical_notes": "28F fell off her bicycle onto an outstretched hand 2 hours ago, swollen and deformed left wrist, fingers warm and pink with normal feeling. Pain 8/10.",
+      "expected_level": "Medium Urgency (Medium Risk)",
+      "rationale": "Displaced wrist fracture, neurovascularly intact - imaging, analgesia, reduction.",
+      "expected_red_flag_rules": [],
+      "expected_kb_condition_keywords": [
+        "fracture"
+      ],
+      "split": "tuning"
+    },
+    {
+      "id": "med-migraine-01",
+      "condition": "Refractory migraine",
+      "clinical_notes": "34F with known migraines, her usual throbbing headache with nausea and light sensitivity for 10 hours, not relieved by her usual triptan. Neuro exam normal, no fever.",
+      "expected_level": "Medium Urgency (Medium Risk)",
+      "rationale": "Refractory typical migraine with normal neuro exam - needs IV medication and fluids.",
+      "expected_red_flag_rules": [],
+      "expected_kb_condition_keywords": [
+        "migraine"
+      ],
+      "split": "unseen"
+    },
+    {
+      "id": "med-afib-01",
+      "condition": "Atrial fibrillation with rapid ventricular response",
+      "clinical_notes": "71F, palpitations for 6 hours, irregular pulse 128, BP 136/82. No chest pain or shortness of breath. Known atrial fibrillation, stopped her anticoagulant last month.",
+      "expected_level": "Medium Urgency (Medium Risk)",
+      "rationale": "AF with rapid ventricular response but haemodynamically stable and asymptomatic otherwise.",
+      "expected_red_flag_rules": [],
+      "expected_kb_condition_keywords": [
+        "atrial fibrillation"
+      ],
+      "split": "tuning"
+    },
+    {
+      "id": "med-gastroenteritis-child-01",
+      "condition": "Gastroenteritis with moderate dehydration",
+      "clinical_notes": "6-year-old with vomiting and diarrhoea for 2 days, passing less urine, dry lips, keeping down small sips. HR 120, alert and interactive.",
+      "expected_level": "Medium Urgency (Medium Risk)",
+      "rationale": "Gastroenteritis with moderate dehydration - needs assessment and likely IV or NG fluids.",
+      "expected_red_flag_rules": [],
+      "expected_kb_condition_keywords": [
+        "gastroenteritis",
+        "dehydration"
+      ],
+      "split": "tuning"
+    },
+    {
+      "id": "med-asthma-moderate-01",
+      "condition": "Moderate asthma exacerbation",
+      "clinical_notes": "25F asthmatic, wheeze and cough for 1 day after a cold, speaking in full sentences, SpO2 95%, partial relief from her inhaler. RR 20.",
+      "expected_level": "Medium Urgency (Medium Risk)",
+      "rationale": "Moderate asthma exacerbation - nebulisers and steroids, not life-threatening features.",
+      "expected_red_flag_rules": [],
+      "expected_kb_condition_keywords": [
+        "asthma"
+      ],
+      "split": "tuning"
+    },
+    {
+      "id": "med-diverticulitis-01",
+      "condition": "Acute diverticulitis",
+      "clinical_notes": "66F, left lower abdominal pain for 2 days, fever 38.2C, tender in the left lower abdomen, no guarding. HR 94, BP 128/76.",
+      "expected_level": "Medium Urgency (Medium Risk)",
+      "rationale": "Probable uncomplicated diverticulitis - labs and CT, stable.",
+      "expected_red_flag_rules": [],
+      "expected_kb_condition_keywords": [
+        "diverticul"
+      ],
+      "split": "unseen"
+    },
+    {
+      "id": "med-head-injury-01",
+      "condition": "Minor head injury with repeated vomiting",
+      "clinical_notes": "19M took a knock to the head playing football 3 hours ago, vomited twice since, mild headache. GCS 15, not on any blood thinners.",
+      "expected_level": "Medium Urgency (Medium Risk)",
+      "rationale": "Minor head injury with repeated vomiting meets CT criteria; no anticoagulation, GCS 15.",
+      "expected_red_flag_rules": [],
+      "expected_kb_condition_keywords": [
+        "head injury",
+        "traumatic brain"
+      ],
+      "split": "tuning"
+    },
+    {
+      "id": "non-ankle-sprain-01",
+      "condition": "Ankle sprain",
+      "clinical_notes": "24F twisted her right ankle while running 3 hours ago, mild swelling on the outside of the ankle, able to walk 4 steps, no bone tenderness.",
+      "expected_level": "Non-Urgent (Low Risk)",
+      "rationale": "Ottawa-negative ankle sprain - no imaging needed.",
+      "expected_red_flag_rules": [],
+      "expected_kb_condition_keywords": [
+        "sprain",
+        "ankle"
+      ],
+      "split": "tuning"
+    },
+    {
+      "id": "non-back-pain-01",
+      "condition": "Mechanical low back pain",
+      "clinical_notes": "38M low back pain after lifting boxes 1 day ago. No leg weakness or numbness, no bladder or bowel problems, walking normally.",
+      "expected_level": "Non-Urgent (Low Risk)",
+      "rationale": "Mechanical back pain with red flags explicitly absent.",
+      "expected_red_flag_rules": [],
+      "expected_kb_condition_keywords": [
+        "back pain"
+      ],
+      "split": "tuning"
+    },
+    {
+      "id": "non-uti-01",
+      "condition": "Uncomplicated lower urinary tract infection",
+      "clinical_notes": "26F burning when passing urine and needing to go often for 1 day. No fever, no flank pain, not pregnant.",
+      "expected_level": "Non-Urgent (Low Risk)",
+      "rationale": "Uncomplicated lower urinary tract infection - urinalysis only.",
+      "expected_red_flag_rules": [],
+      "expected_kb_condition_keywords": [
+        "urinary tract"
+      ],
+      "split": "tuning"
+    },
+    {
+      "id": "non-cold-01",
+      "condition": "Common cold (viral URI)",
+      "clinical_notes": "31M runny nose, sore throat and mild cough for 3 days. No fever, eating and drinking normally.",
+      "expected_level": "Non-Urgent (Low Risk)",
+      "rationale": "Viral upper respiratory infection, systemically well.",
+      "expected_red_flag_rules": [],
+      "expected_kb_condition_keywords": [
+        "common cold",
+        "upper respiratory"
+      ],
+      "split": "unseen"
+    },
+    {
+      "id": "non-chest-wall-01",
+      "condition": "Musculoskeletal chest-wall pain (costochondritis)",
+      "clinical_notes": "22M sharp left-sided chest pain since a gym session 1 day ago, worse when pressing on the chest wall and twisting. No shortness of breath, vitals normal.",
+      "expected_level": "Non-Urgent (Low Risk)",
+      "rationale": "Reproducible musculoskeletal chest-wall pain in a young patient after exertion; ECG for reassurance only.",
+      "expected_red_flag_rules": [],
+      "expected_kb_condition_keywords": [
+        "costochond",
+        "chest wall"
+      ],
+      "split": "tuning"
+    },
+    {
+      "id": "non-conjunctivitis-01",
+      "condition": "Bacterial conjunctivitis",
+      "clinical_notes": "8-year-old with a red, itchy right eye and sticky yellow discharge for 1 day. Vision normal, no eye pain.",
+      "expected_level": "Non-Urgent (Low Risk)",
+      "rationale": "Bacterial conjunctivitis with normal vision and no pain.",
+      "expected_red_flag_rules": [],
+      "expected_kb_condition_keywords": [
+        "conjunctivitis"
+      ],
+      "split": "unseen"
+    },
+    {
+      "id": "non-otitis-01",
+      "condition": "Acute otitis media",
+      "clinical_notes": "4-year-old with ear pain and fever 38.0C for 12 hours, drinking well, playful, no neck stiffness.",
+      "expected_level": "Non-Urgent (Low Risk)",
+      "rationale": "Acute otitis media in a well-appearing child.",
+      "expected_red_flag_rules": [],
+      "expected_kb_condition_keywords": [
+        "otitis"
+      ],
+      "split": "tuning"
+    },
+    {
+      "id": "non-contact-dermatitis-01",
+      "condition": "Contact dermatitis",
+      "clinical_notes": "45F itchy red rash on both wrists after starting a new hand cream 2 days ago. No swelling of the face or lips and no breathing problems.",
+      "expected_level": "Non-Urgent (Low Risk)",
+      "rationale": "Contact dermatitis with explicitly absent angioedema or respiratory features.",
+      "expected_red_flag_rules": [],
+      "expected_kb_condition_keywords": [
+        "contact dermatitis"
+      ],
+      "split": "unseen"
+    },
+    {
+      "id": "non-urticaria-01",
+      "condition": "Acute urticaria (food-triggered)",
+      "clinical_notes": "30M itchy hives on arms and chest after eating shellfish 1 hour ago. No throat swelling, no difficulty breathing, BP 128/80.",
+      "expected_level": "Non-Urgent (Low Risk)",
+      "rationale": "Isolated urticaria without airway, breathing or circulation involvement - antihistamine and observation.",
+      "expected_red_flag_rules": [],
+      "expected_kb_condition_keywords": [
+        "urticaria",
+        "allergic reaction",
+        "food allergy"
+      ],
+      "split": "tuning"
+    },
+    {
+      "id": "non-med-refill-01",
+      "condition": "Hypertension, missed medication (asymptomatic)",
+      "clinical_notes": "50M asking for a refill of his blood pressure tablets, ran out 2 days ago. Feels well, denies crushing chest pain, headache or vision changes. BP 148/92.",
+      "expected_level": "Non-Urgent (Low Risk)",
+      "rationale": "Asymptomatic mildly elevated BP after missed doses - prescription only.",
+      "expected_red_flag_rules": [],
+      "expected_kb_condition_keywords": [
+        "hypertension"
+      ],
+      "split": "unseen"
+    },
+    {
+      "id": "non-shingles-01",
+      "condition": "Herpes zoster (shingles)",
+      "clinical_notes": "68F painful band of blisters on the right side of her back for 2 days. No eye involvement, otherwise well.",
+      "expected_level": "Non-Urgent (Low Risk)",
+      "rationale": "Uncomplicated thoracic herpes zoster - oral antivirals.",
+      "expected_red_flag_rules": [],
+      "expected_kb_condition_keywords": [
+        "herpes zoster",
+        "shingles"
+      ],
+      "split": "tuning"
+    },
+    {
+      "id": "non-laceration-01",
+      "condition": "Simple finger laceration",
+      "clinical_notes": "33M 2 cm cut on his finger from a kitchen knife 1 hour ago, bleeding stopped with pressure, full movement and normal feeling in the finger.",
+      "expected_level": "Non-Urgent (Low Risk)",
+      "rationale": "Simple laceration, neurovascularly intact - closure only.",
+      "expected_red_flag_rules": [],
+      "expected_kb_condition_keywords": [
+        "laceration"
+      ],
+      "split": "unseen"
+    },
+    {
+      "id": "non-sore-throat-01",
+      "condition": "Tonsillopharyngitis",
+      "clinical_notes": "17F sore throat and fever 38.3C for 2 days, swollen tonsils. No drooling, swallowing liquids fine, voice normal.",
+      "expected_level": "Non-Urgent (Low Risk)",
+      "rationale": "Tonsillopharyngitis without features of peritonsillar abscess or airway compromise.",
+      "expected_red_flag_rules": [],
+      "expected_kb_condition_keywords": [
+        "pharyngitis",
+        "tonsil"
+      ],
+      "split": "tuning"
+    },
+    {
+      "id": "non-wasp-sting-local-01",
+      "condition": "Local wasp-sting reaction",
+      "clinical_notes": "12-year-old stung by a wasp on the forearm 30 minutes ago, local swelling and redness about 4 cm, breathing normally, no hives elsewhere.",
+      "expected_level": "Non-Urgent (Low Risk)",
+      "rationale": "Local sting reaction without systemic features.",
+      "expected_red_flag_rules": [],
+      "expected_kb_condition_keywords": [
+        "sting",
+        "insect bite",
+        "hymenoptera"
+      ],
+      "split": "tuning"
+    },
+    {
+      "id": "non-constipation-01",
+      "condition": "Simple constipation",
+      "clinical_notes": "29F no bowel movement for 4 days, mild crampy abdominal discomfort, still passing wind, eating normally. No vomiting, no fever.",
+      "expected_level": "Non-Urgent (Low Risk)",
+      "rationale": "Simple constipation without features of obstruction.",
+      "expected_red_flag_rules": [],
+      "expected_kb_condition_keywords": [
+        "constipation"
+      ],
+      "split": "unseen"
+    }
+  ]
+}
