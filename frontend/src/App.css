@@ -1,3 +1,0 @@
-/* Intentionally minimal: layout and styling now come from Tailwind utility classes directly in
-   App.jsx, and from the shadcn/ui components in src/components/ui/. Add rules here only for
-   something Tailwind genuinely can't express as a utility class. */

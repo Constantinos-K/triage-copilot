@@ -19,7 +19,6 @@ data/extract_results.jsonl
 data/extract_job_state.json
 data/extract_failures.json
 data/seed_progress.json
-scripts/fetch_merck_manual_data.py
 data/extract_requests_shard000.jsonl
 data/extract_requests_shard002.jsonl
 data/extract_requests_shard001.jsonl

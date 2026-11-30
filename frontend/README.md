@@ -1,14 +1,7 @@
 # triage-copilot frontend
 
-A React + Vite UI for the `triage-copilot` FastAPI backend (see the root
-[README.md](../README.md) for the API contract and pipeline this talks to).
+A React + Vite UI for the `triage-copilot` FastAPI backend.
 
-**Collaboration note:** the original scaffolding was hand-written by the project owner as a
-learning exercise, but `src/App.jsx` in its current form was written with AI assistance in a
-later session. Do not read this file's history as a record of what was typed by hand. The
-owner's standing preference is still to *learn* this code rather than accumulate more of it —
-if you're an assistant picking this up fresh, explain and review before offering to write, and
-ask if you're unsure which mode is wanted.
 
 ## Stack
 
@@ -17,7 +10,7 @@ ask if you're unsure which mode is wanted.
   in `src/index.css` with `@theme`, including a light/dark palette driven by
   `prefers-color-scheme` and a `.dark` class variant
 - **shadcn/ui** (`base-nova` style, configured in `components.json`) — components are *copied into*
-  `src/components/ui/`, not imported from `node_modules`, so they are ours to edit
+  `src/components/ui/`, not imported from `node_modules`
 - **Base UI** primitives underneath those components, **lucide-react** icons,
   **Geist** variable font
 - `@` is aliased to `src/` in `vite.config.js`
@@ -73,3 +66,5 @@ Working end to end: type or pick an example note, submit, and the real pipeline 
 - [ ] Build (`npm run build`) + deploy
 - [ ] `src/assets/hero.png` is unreferenced - use it or delete it
 - [ ] No tests
+
+

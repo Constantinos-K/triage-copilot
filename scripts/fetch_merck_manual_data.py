@@ -1,23 +1,13 @@
 # scripts/fetch_merck_manual_data.py
-"""Build the triage knowledge base from the Merck Manual using structured condition cards.
+"""Build the triage knowledge base from the Merck Manual using structured condition cards, in two phases.
 
-Instead of embedding raw textbook chunks, and hoping that the relevant treatments are inside retrieved chunks, this approach runs a
-one-time offline LLM pass that converts the manual into structured "condition cards", of the form:
+Two independent phases run separately so the expensive extraction is decoupled from the
+database seed. This way the extracted cards can be inspected before seeding the Supabase database.
 
-    {condition, hallmark_symptoms, red_flags, typical_onset, acuity, key_treatment}
-
-The retrieval KEY (what gets embedded) is the card's symptoms + red_flags, while the PAYLOAD
-(what gets stored and later fed to the risk classifier) is the acuity + onset + treatment. This
-way a symptom-based similarity search returns the urgency/treatment answer directly, because the
-answer was deliberately bound to the symptoms at build time.
-
-Two independent phases, run separately so the expensive extraction is decoupled from the
-destructive DB seed, and so the extracted cards can be inspected before anything is written:
-
-    # Phase 1 - offline extraction via the Gemini Batch API (NO database writes):
+    # Phase 1 - offline extraction via the Gemini Batch API (NO database writes) and creation of condition_cards.json:
     PYTHONPATH=. python scripts/fetch_merck_manual_data.py extract
 
-    # Phase 2 - embed + seed into Supabase (writes to knowledge_base; TRUNCATE the table first):
+    # Phase 2 - embed + seed into Supabase (writes to knowledge_base):
     PYTHONPATH=. python scripts/fetch_merck_manual_data.py seed
 
 Running with no argument prints usage and does nothing (safe by default).
@@ -36,14 +26,16 @@ Phase 1 is resumable and idempotent. It reuses the cached markdown file of the P
 So re-running 'extract' never resubmits (and never re-pays for) work already in flight. Use
 'extract --restart' to deliberately discard the saved job and start a fresh one.
 
-After running extract, the user should see:
+After running extract, the user should see (figures from the last full run; exact counts vary
+slightly between runs):
 The following 7 submitted batches containing all parsed information from the Merck Manual:
 -7 extract request files
 -7 extract results files
 
-- 14,832 usable cards → 9,290 unique conditions saved to data/condition_cards.json
-- 1,832 duplicate conditions resolved by keeping the richer card
-- 1,838 cards (11.0%) dropped as unretrievable (no symptoms/red flags) — logged in data/extract_dropped_empty.json
+- ~14,800 usable cards → ~9,350 unique conditions saved to data/condition_cards.json
+  (currently 9,351 cards in the file)
+- duplicate conditions are resolved by keeping the richer card (the run prints how many were replaced)
+- 1,838 cards (~11%) dropped as unretrievable (no symptoms/red flags) — logged in data/extract_dropped_empty.json
 - 28 of 2,007 requests failed — details in data/extract_failures.json
 - extract_job_state.json should be cleared after all jobs succeed
 
@@ -72,19 +64,19 @@ INPUT_PDF = "Merck_Manual_19th_ed.pdf"
 # Cached version of the PDF parsed with pymupdf4llm
 CACHED_MARKDOWN = "data/merck_manual.md"
 
-OUTPUT_CARDS_JSON = "data/condition_cards.json"     # intermediate artifact between phase 1 and phase 2
+OUTPUT_CARDS_JSON = "data/condition_cards.json"     # where the cards are stored
 BATCH_STATE_JSON = "data/extract_job_state.json"    # resume checkpoint (shard job names + manifest)
 SEED_PROGRESS_JSON = "data/seed_progress.json"      # phase 2 checkpoint (batch indices already written)
 
 EXTRACT_MODEL = "gemini-2.5-flash-lite"
 EMBED_MODEL = "gemini-embedding-001"
 
-EXTRACT_WINDOW_WORDS = 1000 # Number of words per PDF extraction window (overlapping)
+EXTRACT_WINDOW_WORDS = 1000 # Number of overlapping words per PDF extraction window 
 EXTRACT_OVERLAP_WORDS = 100
 
 # Requests per phase-1 batch job. Submitting the full ~2,000-request job in one shot triggered a
 # RESOURCE_EXHAUSTED on batches.create, so the requests are sharded into several smaller batch jobs 
-#instead of one giant one
+# instead of a single larger one
 EXTRACT_SHARD_SIZE = 300
 
 CONCURRENT_WORKERS = 4
@@ -116,7 +108,7 @@ class ConditionCard(BaseModel):
     key_treatment: str = Field(description="Concise first-line management / treatment from the text.")
 
 
-# Hand-written response schema for the batch JSONL request bodies.
+# Response schema for the batch JSONL request bodies.
 CARD_LIST_SCHEMA = {
     "type": "ARRAY",
     "items": {
@@ -283,7 +275,7 @@ def is_meaningful_text(window_text: str) -> bool:
     sentences at all - because wrongly dropping clinical text is far more costly than the handful
     of requests this saves.
 
-    We do two types of filtering:
+    Two types of filtering are done:
     1) Check if chunk is under 200 chars
     2) Check if majority of chunk consists of alphabet letters, otherwise it likely contains spaces and punctuation, which are not useful
 
@@ -363,6 +355,18 @@ def submit_extraction_batch(client: genai.Client) -> dict:
         shards = []
         submitted_at = time.strftime("%Y-%m-%dT%H:%M:%S")
         start_index = 0
+
+    # Defined up front so the function can return it even when every shard already exists
+    # and the loop below has nothing to do.
+    state = {
+        "shards": shards,
+        "num_shards_total": len(shard_chunks),
+        "model": EXTRACT_MODEL,
+        "num_requests_total": len(kept),
+        "num_windows_total": len(windows),
+        "submitted_at": submitted_at,
+        "manual_sha256": manual_sha256,
+    }
 
     for shard_index in range(start_index, len(shard_chunks)):
         chunk = shard_chunks[shard_index]
@@ -485,6 +489,7 @@ def parse_batch_results(results_path: str):
     cards = []
     failed_keys = []
     dropped_empty = []
+    defaulted_acuity = 0
 
     with open(results_path, "r", encoding="utf-8") as f:
         for line_no, line in enumerate(f, start=1):
@@ -518,8 +523,17 @@ def parse_batch_results(results_path: str):
 
             for card in window_cards:
                 # The schema pins acuity to an enum, so this only catches genuinely odd output.
+                # Match case-insensitively on the exact label (ignoring hyphen/space differences)
+                # so "non urgent" / "URGENT" recover correctly. Anything still unrecognised
+                # defaults to "Urgent": over-triaging is the survivable error in triage.
                 if card.get("acuity") not in ALLOWED_ACUITY:
-                    card["acuity"] = "Urgent" if "urgent" in str(card.get("acuity", "")).lower() else "Non-Urgent"
+                    normalised = re.sub(r"[\s\-_]+", " ", str(card.get("acuity", ""))).strip().lower()
+                    canonical = {re.sub(r"[\s\-_]+", " ", a).lower(): a for a in ALLOWED_ACUITY}
+                    if normalised in canonical:
+                        card["acuity"] = canonical[normalised]
+                    else:
+                        card["acuity"] = "Urgent"
+                        defaulted_acuity += 1
 
                 # Reject cards with nothing to embed (see docstring). Recorded rather than
                 # silently dropped so an unexpectedly high rate is visible in the run summary -
@@ -534,6 +548,10 @@ def parse_batch_results(results_path: str):
 
                 cards.append(card)
 
+    if defaulted_acuity:
+        print(f"  WARNING: {defaulted_acuity} card(s) in '{results_path}' had an unrecognised acuity "
+              f"and were defaulted to 'Urgent'.")
+
     return cards, failed_keys, dropped_empty
 
 
@@ -541,12 +559,25 @@ def run_extraction(restart: bool = False):
     """Phase 1: offline batch extraction of condition cards. No database writes.
 
     Idempotent and resumable: reattaches to the in-flight shard jobs rather than resubmitting.
+
+    The reason why sharding is introduced is because submitting all 2,007 requests results in a 
+    RESOURCE_EXCHAUSTED Gemini error. Each shard contains ~300 API requests, so 7 shards were needed 
+    in total for the 2,007 total requests.
+
+    The Merck Manual is ~1.9 million words -> Each 1000-word window advances 900 words with 100 words 
+    overlap = 2,113 windows (with 1000 words each). Each window is an API request. After "is_meaningful_text" 
+    drops non-prose windows, there are ~2,007 requests and 14,800 cards, and after deduplication there are 9,351 
+    conditions left. 
     """
     client = genai.Client(api_key=Config.GEMINI_KEY)
 
     state = read_job_state()
     if state and restart:
-        print(f"--restart given: discarding {len(state.get('shards', []))} saved shard job(s).")
+        print(f"--restart given: discarding {len(state.get('shards', []))} saved shard job(s). "
+              f"(Jobs already created on the Gemini side are NOT cancelled.)")
+        # The state file itself must go: submit_extraction_batch re-reads it and would otherwise
+        # silently resume the very shards we are trying to discard.
+        os.remove(BATCH_STATE_JSON)
         state = None
 
     if state and len(state.get("shards", [])) < state.get("num_shards_total", len(state.get("shards", []))):
@@ -587,7 +618,8 @@ def run_extraction(restart: bool = False):
               f"Re-run with 'extract --restart' to submit fresh jobs for everything.")
         return
 
-    # Deduplicate by condition name, keeping the RICHEST card rather than the first one seen.
+    # Deduplicate by condition name, keeping the RICHEST card rather than the first one seen. Remember that different extacted
+    # text windows may carry the same condition. We keep  the window with the most richness/information.
     #
     # Why richest and not first: consecutive windows overlap (number of overlapping words = EXTRACT_OVERLAP_WORDS), and a
     # condition is frequently described across a window boundary. The window that catches only
@@ -606,7 +638,7 @@ def run_extraction(restart: bool = False):
         incumbent = deduped.get(name)
         if incumbent is None:
             deduped[name] = card
-        elif card_key_richness(card) > card_key_richness(incumbent):
+        elif card_key_richness(card) > card_key_richness(incumbent): # if "card" has more symptoms and red flags, it is selected
             deduped[name] = card
             upgrades += 1
     cards = list(deduped.values())
@@ -639,7 +671,8 @@ def run_extraction(restart: bool = False):
 
     os.remove(BATCH_STATE_JSON)
     print(f"Cleared '{BATCH_STATE_JSON}'.")
-    print("Inspect the cards file, then run the 'seed' phase (after truncating knowledge_base) to load it.")
+    print("Inspect the cards file, then run the 'seed' phase to load it. "
+          "If knowledge_base already holds rows, truncate it first (this script does not).")
 
 
 def format_card_key(card: dict) -> str:
@@ -668,7 +701,7 @@ def embed_and_seed_cards(client: genai.Client, batch_index: int, cards_batch: li
     Returns the batch index on success. Raises on failure so the caller can record which batches
     completed - a silently skipped batch would leave a permanent hole in the knowledge base.
     """
-    key_texts = [format_card_key(card) for card in cards_batch]
+    key_texts = [format_card_key(card) for card in cards_batch] # important: only the hallmark_symptoms and red_flags fields from each entire card are embedded. Here each entire card is filtered
 
     embedding_response = execute_with_retry(
         client.models.embed_content, model=EMBED_MODEL, contents=key_texts
@@ -727,7 +760,7 @@ def run_seeding():
 
     try:
         with ThreadPoolExecutor(max_workers=CONCURRENT_WORKERS) as executor:
-            futures = {executor.submit(embed_and_seed_cards, client, i, b): i for i, b in pending}
+            futures = {executor.submit(embed_and_seed_cards, client, i, b): i for i, b in pending} # "embed_and_seed_Cards" is where embedding actually happens
             completed = 0
             for future in as_completed(futures):
                 idx = futures[future]

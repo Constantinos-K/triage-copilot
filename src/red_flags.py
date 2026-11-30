@@ -1,14 +1,9 @@
 """Deterministic, LLM-independent red-flag safety checks.
 
-Acts as a hard floor beneath the LLM classifier/auditor: pattern-matches known
-time-critical emergency presentations against the raw clinical notes and enforces
-a minimum triage level, regardless of what the LLM pipeline decided or whether
-vector retrieval happened to surface the relevant reference material.
+Acts as a safeguard and enforces a minimum triage level, regardless of 
+what the LLM pipeline decided or whether vector retrieval happened to 
+surface the relevant reference material.
 
-Known limitation, by design: this only catches the literal phrasings below. It is
-a safety net alongside the LLM/RAG reasoning, not a replacement for it - paraphrased
-presentations (e.g. "one side of his mouth is drooping" instead of "facial droop")
-will not trigger these rules and rely on the LLM pipeline to catch them.
 """
 import re
 from typing import List, Optional, Tuple, Union
@@ -46,7 +41,10 @@ RED_FLAG_RULES = [
         "name": "Anaphylaxis",
         "pattern": re.compile(
             r"throat (swelling|tightness|closing)|tongue swelling|"
-            r"difficulty breathing.{0,40}(hive|rash|sting|allerg)|swelling.{0,40}(wheez|breath)",
+            r"difficulty breathing.{0,40}(hive|rash|sting|allerg)|"
+            # Swelling plus a breathing PROBLEM. A bare "breath" also matched "breathing normally",
+            # so a local sting reaction that explicitly breathes fine was forced to Urgent.
+            r"swelling.{0,40}(wheez|short(ness)? of breath|difficulty breathing|trouble breathing)",
             re.IGNORECASE,
         ),
         "max_onset_minutes": 120,
@@ -74,13 +72,43 @@ RED_FLAG_RULES = [
 ]
 
 
-def _level_rank(level: Optional[Union[str, TriageLevel]]) -> int:
-    """Non-Urgent < Medium Urgency < Urgent. Unrecognized/missing levels rank lowest.
+# A red-flag mention is ignored only when a negation word directly precedes it in the same
+# clause: "No throat swelling", "denies crushing chest pain". The scope is kept deliberately
+# narrow (at most 3 words between the cue and the match, and it ends at any comma, sentence
+# break, "but" or "however"), because wrongly treating a real red flag as negated would remove
+# the safety floor, while missing a negation only costs an over-triage. For example, in
+# "no cardiac history, now crushing chest pain" the comma ends the "no", so the rule still fires.
+_NEGATION_CUE = re.compile(
+    r"\b(no|not|denies|denied|denying|without|negative for)\b(\W+\w+){0,3}\W*$",
+    re.IGNORECASE,
+)
+_CLAUSE_BREAK = re.compile(r"[.,;:!?\n]|\bbut\b|\bhowever\b", re.IGNORECASE)
 
-    Note this deliberately does NOT use triage_levels.coerce_level, which resolves unknown input
-    upward to URGENT. Here the fail-safe direction is the opposite: an unrecognized incoming level
-    must rank below everything so the red-flag rules still fire, rather than being mistaken for
-    Urgent and silently exempting the case from the safety floor.
+
+def _is_negated(text: str, match_start: int) -> bool:
+    """True if the red-flag mention starting at match_start is negated within its own clause."""
+    prefix = text[:match_start]
+    breaks = list(_CLAUSE_BREAK.finditer(prefix))
+    clause = prefix[breaks[-1].end():] if breaks else prefix
+    return bool(_NEGATION_CUE.search(clause))
+
+
+def _mentions(pattern: "re.Pattern[str]", text: str) -> bool:
+    """True if any non-negated occurrence of the pattern is in the text."""
+    return any(not _is_negated(text, m.start()) for m in pattern.finditer(text))
+
+
+def _level_rank(level: Optional[Union[str, TriageLevel]]) -> int:
+    """Returns a number for a triage level so levels can be compared with `>`.
+    Only returns a number (0, 1, 2 or -1). It never produces or modifies a level.
+
+    Ranks: 
+    Level  Rank
+    Non-Urgent	0
+    Medium Urgency	1
+    Urgent	2
+    missing or unrecognised	-1
+
     """
     if not level:
         return -1
@@ -131,7 +159,7 @@ def check_red_flags(
     triggered = []
 
     for rule in RED_FLAG_RULES:
-        if not rule["pattern"].search(raw_notes or ""):
+        if not _mentions(rule["pattern"], raw_notes or ""):
             continue
         if onset_minutes is not None and onset_minutes > rule["max_onset_minutes"]:
             continue  # Outside this rule's time-critical window - not exempt from care, just not this override.

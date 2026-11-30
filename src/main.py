@@ -17,27 +17,24 @@ app.add_middleware(
     CORSMiddleware,
     # A browser treats "localhost" and "127.0.0.1" as different origins even though they are the
     # same machine, so both Vite dev-server spellings must be listed or fetches from whichever one
-    # is missing get blocked with an opaque "Failed to fetch".
+    # is missing get blocked with a "Failed to fetch"
     allow_origins=[
         "http://localhost:5173",
         "http://127.0.0.1:5173",
     ],
     # GET is needed for /health, POST for /api/v1/triage. OPTIONS is added automatically by the
-    # middleware for preflight requests.
+    # middleware for preflight requests
     allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
 
-# Roughly 1000 tokens - a generous clinical note, but a finite ceiling on what one request can
-# cost. Without it a single caller can send megabytes of text straight into 4 paid LLM calls.
+# Guardrails
 MAX_NOTE_CHARS = 4000
 MIN_NOTE_CHARS = 10
 
-# Define what the incoming request data must look like.
-#
+# Define what incoming request data should look like
 # These constraints are enforced by FastAPI *before* the graph runs, so junk input is rejected
-# with a 422 (and a message naming the offending field) without ever reaching DeepSeek, Gemini
-# or Supabase. Validating at the boundary is what keeps bad input from becoming a paid mistake.
+# with a (before reaching DeepSeek, Gemini or Supabase and incurring cost)
 class TriageRequest(BaseModel):
     raw_clinical_notes: str = Field(
         ...,  # Ellipsis marks the field as required - no default, absent means 422
@@ -50,10 +47,8 @@ class TriageRequest(BaseModel):
     @field_validator("raw_clinical_notes")
     @classmethod
     def reject_blank_notes(cls, value: str) -> str:
-        """min_length alone would accept 10 spaces - check there is actual content, then trim it.
+        """Trim incoming i nput. min_length alone would accept 10 spaces - check there is actual content, then trim it.
 
-        Returning the stripped value means every downstream node and the red-flag regexes see the
-        cleaned string, not the caller's incidental whitespace.
         """
         cleaned = value.strip()
         if len(cleaned) < MIN_NOTE_CHARS:
@@ -127,7 +122,7 @@ class TriageResponse(BaseModel):
 
 @app.get("/health")
 def health_check():
-    """Simple load-balancer health verification endpoint."""
+    """Simple load-balancer health verification endpoint"""
     return {"status": "healthy"}
 
 @app.post("/api/v1/triage", response_model=TriageResponse)

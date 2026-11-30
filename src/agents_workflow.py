@@ -1,4 +1,5 @@
 import json
+import operator
 from typing import TypedDict, List, Dict, Any, Annotated
 from langchain_core.messages import BaseMessage
 from langgraph.graph.message import add_messages
@@ -19,12 +20,10 @@ client = OpenAI(
 )
 
 # How many times the auditor may send a case back to the classifier before the graph gives up.
-# Each lap costs two LLM calls (classify + audit), so this caps a rejected case at 3 of each.
+# Each lap costs two LLM calls (classify + audit), so this caps a rejected case at 2 of each
 MAX_AUDIT_REVISIONS = 2
 
-# Minimum cosine similarity a Merck Manual passage must reach to be used as grounding. Strict on
-# purpose: a weak match is worse than no match, because the classifier will cite it as if it were
-# relevant. Below this the graph classifies unreferenced and says so in the response.
+# Minimum cosine similarity a Merck Manual passage must reach to be used as grounding (i.e., retrieved RAG chunk)
 SIMILARITY_THRESHOLD = 0.7
 
 # State definition
@@ -42,6 +41,12 @@ class TriageState(TypedDict):
     red_flag_override: bool                              # True only if a matched rule actually raised the level
     audit_unresolved: bool                               # True if the loop hit its cap while still rejected
     reference_match_found: bool                          # False if nothing cleared SIMILARITY_THRESHOLD
+    # The level string exactly as the model wrote it, one entry per classifier lap, BEFORE
+    # coerce_level. operator.add makes each lap append rather than overwrite, so the history
+    # survives the auditor loop. Read by the evaluation pipeline to see (a) when the model returned
+    # a non-canonical level that was silently coerced and (b) what the classifier said before the
+    # auditor / red-flag guard changed it. Not used by the API response.
+    classifier_level_history: Annotated[List[str], operator.add]
 
 # Node 1: Clinical Case Formulation
 def clinical_case_formulation_node(state: TriageState) -> Dict[str, Any]:
@@ -91,7 +96,7 @@ def similarity_matcher_node(state: TriageState) -> Dict[str, Any]:
 
     if not matches:
         # Not an error: a strict threshold is supposed to return nothing rather than feed the
-        # classifier loosely-related passages it would then cite as grounding.
+        # classifier loosely-related passages it would then cite as grounding
         print(f"[Node 2] No passages cleared the {SIMILARITY_THRESHOLD:.2f} similarity threshold - "
               f"classifying without reference grounding.")
         return {"retrieved_context": [], "reference_match_found": False}
@@ -106,14 +111,14 @@ def risk_classifier_node(state: TriageState) -> Dict[str, Any]:
     
     formatted_references = ""
     for i, profile in enumerate(state['retrieved_context'], 1):
-        # Surfacing the score lets the classifier weight a 0.71 match less heavily than a 0.95 one.
+        # Surfacing the score lets the classifier weight a 0.71 match less heavily than a 0.95 one
         formatted_references += (
             f"\nReference Profile #{i} (similarity: {profile.get('similarity', 0.0):.2f})\n"
             f"Clinical Insight: {profile['long_answer']}\n"
         )
 
     # Told explicitly, rather than left to infer from an empty section, so it reasons from general
-    # clinical knowledge and flags the gap instead of inventing a citation.
+    # clinical knowledge and flags the gap instead of inventing a citation
     no_reference_notice = (
         "\nNOTE: No reference passage in the knowledge base was similar enough to this presentation "
         "to be used as grounding. Reason from general clinical knowledge, lean conservative, and "
@@ -183,7 +188,9 @@ def risk_classifier_node(state: TriageState) -> Dict[str, Any]:
     return {
         "assigned_triage_level": level,
         "clinical_justification": res_json["clinical_justification"],
-        "audit_revisions": revisions
+        "audit_revisions": revisions,
+        # Appended (see the reducer on TriageState), not replaced - one raw entry per lap
+        "classifier_level_history": [str(raw_level)],
     }
 
 # Node 4: Auditor (Guardrail via Loop Control)
@@ -192,7 +199,7 @@ def auditor_node(state: TriageState) -> Dict[str, Any]:
     
     prompt = f"""
     You are an automated medical auditor. Catch dangerous triage downgrades.
-    Ensure red flags (sudden crushing chest pain, left arm pain, severe breathing deficits) are classified as Semi-Urgent.
+    Ensure red flags (sudden crushing chest pain, left arm pain, severe breathing deficits) are classified as "{TriageLevel.URGENT.value}".
 
     Raw Patient Notes: "{state['raw_clinical_notes']}"
     Proposed Assessment Level: {state['assigned_triage_level']}
@@ -285,7 +292,7 @@ def auditor_routing_logic(state: TriageState):
 
     # Bail out rather than loop forever: an auditor that keeps rejecting is not converging, and
     # every extra lap costs two more paid LLM calls. The deterministic guard still runs, so the
-    # unresolved case exits through the safety floor rather than escaping unchecked.
+    # unresolved case exits through the safety floor rather than escaping unchecked
     revisions = state.get("audit_revisions", 0)
     if revisions >= MAX_AUDIT_REVISIONS:
         print(f"[Audit Unresolved] Still rejected after {revisions} revision(s) - "
@@ -305,7 +312,7 @@ workflow.add_node("classify_risk", risk_classifier_node)
 workflow.add_node("audit_safety", auditor_node)
 workflow.add_node("red_flag_guard", red_flag_guard_node)
 
-# Map Framework Routing Paths
+# Map the routing paths
 workflow.add_edge(START, "formulate_case")
 workflow.add_edge("formulate_case", "match_profiles")
 workflow.add_edge("match_profiles", "classify_risk")
@@ -314,8 +321,8 @@ workflow.add_edge("classify_risk", "audit_safety")
 # Attach the Conditional Edge Loop to Node 4
 workflow.add_conditional_edges(
     "audit_safety",
-    auditor_routing_logic, # the decision function that determines the next node based on the state.
-                           # The returned string from this function represents the next node to transition to in the graph.
+    auditor_routing_logic, # the decision function that determines the next node based on the state
+                           # The returned string from this function represents the next node to transition to in the graph
     {
         "classify_risk": "classify_risk",
         "red_flag_guard": "red_flag_guard"

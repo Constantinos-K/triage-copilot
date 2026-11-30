@@ -1,36 +1,30 @@
 """The canonical triage levels, defined once.
 
-These three strings previously appeared as loose literals in the classifier prompt, the red-flag
-rules, the ranking helper and the API defaults - four places that could silently drift apart. This
-module is the single source of truth: everything else imports from here.
-
-It deliberately has no dependencies on the rest of the package so both `red_flags.py` and
-`agents_workflow.py` can import it without a circular import.
 """
 from enum import Enum
 from typing import Dict, Optional, Union
 
 
 class TriageLevel(str, Enum):
-    """The only triage levels the system may emit.
+    """The only triage levels the system should accept.
 
     Subclassing `str` means a member *is* its string - it compares equal to the raw value and
     serialises straight to JSON as e.g. "Urgent (High Risk)", so nothing downstream needs to
-    convert it.
+    convert it
     """
     NON_URGENT = "Non-Urgent (Low Risk)"
     MEDIUM = "Medium Urgency (Medium Risk)"
     URGENT = "Urgent (High Risk)"
 
 
-# Severity ordering, used to decide whether a red-flag rule would actually raise the level.
+# Severity ordering, used to decide whether a red-flag rule would actually raise the level
 RANK: Dict[TriageLevel, int] = {
     TriageLevel.NON_URGENT: 0,
     TriageLevel.MEDIUM: 1,
     TriageLevel.URGENT: 2,
 }
 
-# Rendered into the classifier prompt so the allowed answers can never drift from the enum.
+# Rendered into the classifier prompt so the allowed answers can never drift from the enum
 ALLOWED_LEVELS_PROMPT = " or ".join(f'"{level.value}"' for level in TriageLevel)
 
 

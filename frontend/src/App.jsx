@@ -15,7 +15,7 @@ import "./App.css";
 
 // Real example notes spanning all three urgency levels, for the sidebar's quick-start buttons.
 // These only pre-fill the textarea - they never auto-submit, so trying one costs nothing until
-// the user deliberately clicks "Assess patient".
+// the user deliberately clicks "Assess patient"
 const EXAMPLE_NOTES = [
   {
     label: "Chest pain",
@@ -34,7 +34,7 @@ const EXAMPLE_NOTES = [
   },
 ];
 
-// Mirrors the graph in src/agents_workflow.py - kept as short labels, not the full node names.
+// Mirrors the graph in src/agents_workflow.py 
 const PIPELINE_STEPS = [
   "Extract symptoms, anatomy, and onset from the note",
   "Retrieve matching passages from the Merck Manual",
@@ -45,7 +45,7 @@ const PIPELINE_STEPS = [
 
 // Maps a canonical TriageLevel string (see src/triage_levels.py in the backend) to the Badge
 // variant that represents its urgency. One lookup table here means a new level only ever needs
-// one new line, instead of a scattered if/else chain.
+// one new line, instead of a scattered if/else chain
 const LEVEL_BADGE_VARIANT = {
   "Urgent (High Risk)": "destructive",
   "Medium Urgency (Medium Risk)": "warning",
@@ -76,12 +76,12 @@ function TriageForm() {
       setResult({ error: error.message });
     } finally {
       // Runs whether the try succeeded or the catch fired - the one place guaranteed to
-      // turn the loading state back off no matter what happened.
+      // turn the loading state back off no matter what happened
       setIsLoading(false);
     }
   }
 
-  // Free, instant, no API call - for iterating on layout/styling without spending anything.
+  // Free, instant, no API call - for iterating on layout/styling without spending anything
   function loadMockResult() {
     setResult({
       assigned_triage_level: "Urgent (High Risk)",

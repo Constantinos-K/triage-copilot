@@ -9,11 +9,11 @@ justification, grounded in reference passages retrieved from the Merck Manual, a
 > ⚠️ **Not a medical device.** This is a personal portfolio project. It is not validated for
 > clinical use and must not be used to make real triage decisions about real patients.
 
----
+
 
 ## How it works
 
-The core is a LangGraph pipeline with a self-correction loop and a deterministic safety floor at
+The core system is a LangGraph pipeline with a self-correction loop and a deterministic safety floor at
 the end.
 
 ```
@@ -21,6 +21,19 @@ START → formulate_case → match_profiles → classify_risk → audit_safety �
                                                ▲                        │
                                                └────────────────────────┘
                                           (loop back if review_passed = False)
+```
+
+## Workflow
+
+```mermaid
+flowchart TD
+    START([START]) --> A["<b>formulate_case</b><br/>LLM: extract symptoms, anatomy,<br/>medications, onset"]
+    A --> B["<b>match_profiles</b><br/>Gemini embedding + pgvector<br/>top 3 Merck passages ≥ 0.7"]
+    B --> C["<b>classify_risk</b><br/>LLM: triage level + justification"]
+    C --> D{"<b>audit_safety</b><br/>LLM safety review"}
+    D -- "review_passed = False<br/>and revisions &lt; MAX_AUDIT_REVISIONS (2)<br/>(critic_feedback attached)" --> C
+    D -- "approved, or revision cap reached<br/>(audit_unresolved)" --> E["<b>red_flag_guard</b><br/>Deterministic regex rules,<br/>can only raise urgency"]
+    E --> END([END])
 ```
 
 | Node | Where | What it does | LLM call? |
@@ -32,9 +45,7 @@ START → formulate_case → match_profiles → classify_risk → audit_safety �
 | `red_flag_guard` | `src/red_flags.py` | **No LLM.** Regex-matches known time-critical presentations (stroke, ACS, anaphylaxis, sepsis, aortic dissection) against the raw note and enforces a minimum urgency, whatever the model said | ❌ Deterministic |
 
 The last node exists because an LLM auditor can itself be wrong. `red_flags.py` is a hard floor:
-it can only raise the urgency, never lower it, and it is time-aware (the stroke rule only fires
-inside the ~4.5h thrombolysis window). It deliberately only catches literal phrasings — see the
-module docstring for that known limitation.
+it can only raise the urgency, never lower it.
 
 ## Triage levels
 
@@ -46,6 +57,58 @@ strings cannot drift apart. `coerce_level()` maps whatever the model actually re
 them; anything unrecognisable resolves to `Urgent (High Risk)`, because over-triaging is the
 survivable error.
 
+## Where the triage level can change
+
+The level is first set by the LLM classifier, then can be changed in four places. Only one of
+them, the auditor loop, can lower it.
+
+| # | Where | Can raise? | Can lower? | When |
+|---|---|---|---|---|
+| 1 | `classify_risk` re-run in the audit loop (`agents_workflow.py`) | ✅ | ⚠️ **Yes** | The auditor rejects and the classifier runs again. It is asked to fix the level, but nothing in the code forces the new answer to be higher. |
+| 2 | `coerce_level` in `classify_risk` (`triage_levels.py`) | ✅ | ⚠️ Edge case | The model returns a non-canonical label. Unknown or empty becomes **Urgent**; near-misses are matched by substring. |
+| 3 | `check_red_flags` in `red_flag_guard` (`red_flags.py`) | ✅ | ❌ Never | A rule's regex matches the raw note within its onset window. It only ever raises to **Urgent**. |
+| 4 | `coerce_level` in the API response (`main.py`) | ✅ | ❌ | Defensive only: if the graph produced no level, it reports **Urgent**. In normal runs the level is already canonical and passes through unchanged. |
+
+`_level_rank` never changes a level. It only converts levels to numbers (0 / 1 / 2, unknown = -1)
+so `check_red_flags` can compare them, and that comparison (`rule_rank > current_rank`) is what
+makes the guard raise-only.
+
+### Examples
+
+**1. Audit loop (the only real downgrade path)**
+
+Pass 1: classifier → `Urgent`. Auditor rejects ("justification doesn't support the level").
+Pass 2: classifier → `Medium Urgency`. Auditor accepts, so the case ends at Medium.
+If the note matches a red-flag rule, the guard (example 3) still raises it back to Urgent. If it
+doesn't, the lower level ships.
+
+**2. `coerce_level` normalisation**
+
+| Model returned | Result | Effect |
+|---|---|---|
+| `"Urgent (High Risk)"` | Urgent | unchanged (exact match) |
+| `"High Priority"` / `""` / `None` | Urgent | raised (unrecognised → survivable error) |
+| `"Semi-Urgent"` | Urgent | raised (contains "urgent") |
+| `"Medium-to-High Urgency"` | Medium | possibly lower than the model meant ("medium" is checked before "urgent") |
+| `"Urgent, not low risk"` | Non-Urgent | **lowered** ("low risk" is checked first) |
+
+**3. Red-flag guard**
+
+- Note: "crushing chest pain, started 30 minutes ago". LLM said `Medium Urgency`. The ACS rule
+  matches and the onset (30 min) is within its 720 min window, so the level is raised to Urgent
+  and `red_flag_override = true`.
+- Same note, LLM said `Urgent`: the rule matches but the level is already Urgent, so it is
+  unchanged. `triggered_red_flags = ["Acute Coronary Syndrome"]`, `red_flag_override = false`.
+- Note: "slurred speech since 2 days ago". The stroke rule's window is 270 min, so the rule is
+  skipped and there is no override. Not firing never lowers a level; it just leaves the LLM's
+  answer.
+
+**4. API fallback**
+
+The graph returns no `assigned_triage_level`, so the response says `Urgent`. In practice this
+can't happen in the current pipeline, because a missing key in the classifier's JSON raises an
+error first and the API returns a 500.
+
 ## Stack
 
 - **Python 3.10**, FastAPI + Uvicorn
@@ -54,6 +117,19 @@ survivable error.
 - **Gemini** (`gemini-embedding-001`) — embeddings only
 - **Supabase / pgvector** — `knowledge_base` table, queried through the `match_knowledge_base` RPC
 - **Ragas + Langfuse** — offline evaluation and tracing
+
+## Running Instructions
+
+Two servers must be running simultaneously, in separate terminals:
+
+```bash
+# Terminal 1 - backend (repo root)
+uvicorn src.main:app --host 0.0.0.0 --port 8000 --reload
+
+# Terminal 2 - frontend
+cd frontend
+npm run dev
+```
 
 ## Project structure
 
@@ -69,11 +145,33 @@ triage-copilot/
 │       ├── supabase_client.py  # Supabase client singleton
 │       └── vector_retrieval.py # Embed query + pgvector similarity search
 ├── scripts/
-│   ├── fetch_merck_manual_data.py  # One-off: parse the Merck PDF, embed, seed Supabase
-│   └── run_ragas_evaluation.py     # Offline Ragas eval, scores pushed to Langfuse
+│   ├── fetch_merck_manual_data.py  # Two-phase ingestion: `extract` (Gemini Batch → cards), `seed` (embed → Supabase)
+│   └── run_evaluation.py           # Offline evaluation, scores pushed to Langfuse
+├── frontend/                   # Vite + React + shadcn/ui client (talks to the API on :8000)
+│   ├── src/
+│   │   ├── App.jsx             # Main UI
+│   │   ├── main.jsx            # React entry point
+│   │   ├── index.css
+│   │   ├── components/ui/      # shadcn components (accordion, alert, badge, button, card, textarea)
+│   │   ├── lib/utils.js
+│   │   └── assets/
+│   ├── public/                 # favicon.svg
+│   ├── index.html
+│   ├── vite.config.js
+│   └── package.json
 ├── tests/                      # Manual smoke scripts — see caveat below
-├── val_data/validation_set.json
-├── data/                       # Ingestion artifacts (mostly gitignored)
+│   ├── llm_api_test.py
+│   ├── supabase_test.py
+│   ├── test_nodes.py
+│   └── test_return_top_3_results.py
+├── val_data/validation_set.json    # Ground-truth cases for the Ragas evaluation
+├── data/
+│   ├── condition_cards.json        # Extracted condition cards (tracked: expensive to regenerate)
+│   ├── extract_dropped_empty.json  # Cards dropped for having no symptoms/red flags (tracked)
+│   ├── check_batch_status.py       # Read-only: lists the Gemini batch jobs for the extraction
+│   └── …                           # merck_manual.md, shard *.jsonl, state/progress files (gitignored)
+├── eval_runs/                  # Per-run evaluation outputs (gitignored, created by the eval script)
+├── Merck_Manual_19th_ed.pdf    # Source manual (gitignored, local only)
 ├── Dockerfile
 └── requirements.txt
 ```
@@ -97,32 +195,60 @@ SUPABASE_SERVICE_KEY=...
 The Supabase side needs a `knowledge_base` table with a `vector(3072)` embedding column and the
 `match_knowledge_base(query_embedding, match_threshold, match_count)` RPC function.
 
-## Running
+## Data
 
-```bash
-# Local dev
-uvicorn src.main:app --host 0.0.0.0 --port 8000 --reload
+- The agent system is the LangGraph pipeline in src/agents_workflow.py
+- Besides the main pipeline, prior to creating the Agentic system and the RAG component, the dataset had to be preprocessed and created from the Merck manual PDF. Each condition in the Merck manual was turned into a card. Example card:
+```
+Condition: fever of unknown origin
+Acuity: Medium Urgency
+Typical onset: unknown
+Red flags: none noted
+Key treatment: Unknown
+```
+Each card is turned into numbers (an "embedding") and inserted as a row in the Supabase knowledge_base table. The cards are stored at data/condition_cards.json. The script to create the cards is scripts/fetch_merck_manual_data.py. 
 
-# Docker
-docker build -t triage-copilot-service:latest .
-docker run -p 8000:8000 --env-file .env triage-copilot-service:latest
+Embeddings happen in two places for two reasons:
+1. Embedding all pairs of ```hallmark_symptoms``` and ```red_flags``` that we can later use to index conditions stored on the Supabase database. This is what is stored in the "embedding" column on supabase and serves as our index for search later with RAG - happens in the embed_and_seed_cards() function in the fetch_merck_manual_data.py script
+2. Embedding every new user query, again with the pair of ```hallmark_symptoms``` and ```red_flags``` that we will use to search the Supabase database - happens inside similarity_search() in the file vector_retrieval.py
+
+The exact method that triggers the embedding creation in both cases is ```embed_content``` and embeddings always contain ```hallmark_symptoms``` and ```red_flags```.
+
+Extraction (Gemini reading the manual) is slow and costly, so its output is saved to this file. Seeding then reads the file and writes to Supabase. The code only reads the JSON during seeding. The running API never reads it. So the json cards are what is created during the extraction phase from the PDF, and subsequently the information is seeded from there to the Supabase database.
+
+The database (Supabase) contains 5 columns: id, long_answer, category, embedding, question.
+
+-- id: unique identified
+-- category: a string "merck_condition_card"
+-- embedding: the embedding that stores the ```hallmark_symptoms``` and ```red_flags```. This is the index we use to search the database and this is the only column stored in vector format. The information in the rest of the columns is in text format. Hence the embeddings only act as the search index.
+-- question: the condition name
+-- long answer: all useful info regarding a condition (```condition, acuity, typical_onset, red_flags, key_treatment```)
+
+Example long_answer:
+```
+Condition: Envenomation
+Acuity: Urgent
+Typical onset: variable, serum sickness 7-21 days after treatment
+Red flags: hypersensitivity reactions, serum sickness, anaphylactoid reactions, compartment syndrome
+Key treatment: Equine-derived antivenom, H1 and H2 blockers, epinephrine, IV fluid, tetanus prophylaxis, antibiotics if infected, wound care, fasciotomy for compartment syndrome.
 ```
 
-## API
+Instead of embedding raw textbook chunks, and hoping that the relevant treatments are inside retrieved chunks, this approach runs a
+one-time offline LLM pass that converts the manual into structured "condition cards", of the form:
 
-### `GET /health`
+```{condition, hallmark_symptoms, red_flags, typical_onset, acuity, key_treatment}```
+    
+The retrieval KEY (what gets embedded) is the card's hallmark_symptoms + red_flags, while the PAYLOAD
+(what gets stored and later fed to the risk classifier) is the condition + acuity + typical_onset + key_treatment. This
+way a symptom-based similarity search returns the urgency/treatment answer directly, because the
+answer was deliberately bound to the symptoms at build time.
 
-```json
-{ "status": "healthy" }
-```
+- The API is defined by FastAPI in src/main.py. It wraps the pipeline so other programs, such as the frontend, can send it a case over the network. The host server is uvivorn
+- Future plan: use docker + Azure to deploy the system
 
-### `POST /api/v1/triage`
+Red flags are danger signs requiring urgent escalation. 
 
-```bash
-curl -X POST http://localhost:8000/api/v1/triage \
-  -H "Content-Type: application/json" \
-  -d '{"raw_clinical_notes": "72yo female, sudden crushing chest pain radiating down left arm, started 30 minutes ago"}'
-```
+### Returned JSON
 
 `raw_clinical_notes` must be 10–4000 characters and not blank once trimmed. Violations are
 rejected with a `422` before any LLM or database call is made, so malformed input costs nothing.
@@ -170,62 +296,105 @@ PYTHONPATH=. python scripts/fetch_merck_manual_data.py
 
 ## Evaluation
 
-`scripts/run_ragas_evaluation.py` runs every case in `val_data/validation_set.json` through the
-live graph and scores the result two different ways, because they fail independently:
+`scripts/run_evaluation.py` runs the cases in `val_data/validation_set.json` through the live triage
+graph, scores every result, and ends with `RESULT: PASS` or `RESULT: FAIL`. The 46 cases (16 Urgent,
+15 Medium, 15 Non-Urgent) each carry a condition name, an expected level, the red-flag rules that
+should fire, and keywords for the knowledge-base card that should be retrieved. The labels are
+unreviewed drafts (`labels_reviewed: false`) until a clinician checks them.
 
-1. **Classification** — did the pipeline assign the correct urgency? `expected_risk_level` in the
-   dataset is compared directly against the pipeline's `assigned_triage_level` — **no label
-   translation happens anywhere in this script.** Both sides are required to already be one of the
-   three canonical `TriageLevel` strings (`Non-Urgent (Low Risk)` / `Medium Urgency (Medium Risk)`
-   / `Urgent (High Risk)`); `load_validation_set()` rejects the dataset outright at startup if any
-   record uses a different label, rather than silently coercing it. (An earlier version of this
-   script *did* translate between vocabularies at comparison time, via a hand-written mapping
-   table with a typo in it — it silently miscompared 11 of the 20 cases. The dataset has since been
-   corrected in place to use the canonical strings, and that translation step was deleted rather
-   than fixed, so this class of bug can't recur.)
-2. **Generation quality** — Ragas LLM-as-a-judge scores (faithfulness, answer relevancy, context
-   precision) on the written justification and the passages it cited, judged only on cases that
-   actually retrieved reference passages.
-
-```bash
-PYTHONPATH=. python scripts/run_ragas_evaluation.py                 # all cases, prompts first
-PYTHONPATH=. python scripts/run_ragas_evaluation.py --limit 3       # cheap smoke run
-PYTHONPATH=. python scripts/run_ragas_evaluation.py --skip-ragas    # classification only, no judge
-PYTHONPATH=. python scripts/run_ragas_evaluation.py --yes           # skip the cost prompt
+```
+validation_set.json → load_cases → cost prompt → run_case ×N ─→ triage judge → Ragas faithfulness → summarize → RESULT
+                       (validate,                (triage graph,   └──── skipped with --skip-judge ───┘   (report,     (exit 0/1)
+                        --split,                  retry once on                                            files,
+                        --per-level)              temporary error)                                         Langfuse)
 ```
 
-The script prints an estimate of the DeepSeek/Gemini calls it is about to make and waits for
-confirmation before spending anything (`--yes` skips the prompt; it refuses to run unattended
-without it). It reports:
+## Evaluation workflow
 
-- **Classification report + confusion matrix** — scikit-learn precision/recall/F1 per level.
-- **Triage error direction** — exact-match / under-triage / over-triage rates, with the
-  under-triaged cases listed individually. Under-triage (predicting a lower urgency than the
-  ground truth) is the clinically dangerous error and macro F1 hides it by treating both
-  directions the same, so it is broken out separately.
-- **Pipeline behaviour** — how often retrieval found nothing, how often a red flag fired or
-  overrode the model, how often the auditor sent a case back or gave up unresolved.
-- **Ragas scores** — mean faithfulness / answer relevancy / context precision, with per-case
-  scores pushed to their Langfuse traces (skipped automatically if Langfuse isn't configured).
+```mermaid
+flowchart TD
+    DS[("<b>val_data/validation_set.json</b><br/>46 cases")] --> L["<b>load_cases</b><br/>validate every case, then select<br/>--split and --per-level"]
+    L -- "invalid dataset<br/>or missing API keys" --> X(["SETUP ERROR · exit 2<br/>nothing spent"])
+    L --> C{"<b>cost prompt</b><br/>pipeline + judge call estimate"}
+    C -- "declined" --> X
+    C -- "yes, or --yes" --> R["<b>run_all → run_case</b><br/>each case through the triage graph,<br/>--concurrency cases at a time"]
+    R --> G["<b>triage graph</b> (src/agents_workflow.py)<br/>formulate_case → match_profiles →<br/>classify_risk ⇄ audit_safety → red_flag_guard"]
+    G -- "temporary error<br/>(Supabase PGRST303, 429, 5xx, timeout)" --> W["wait 10 s,<br/>retry once"]
+    W --> G
+    G --> RS["<b>Result</b> per case<br/>level, justification, raw classifier levels,<br/>extracted onset, retrieved cards, red flags"]
+    RS --> J{"--skip-judge?"}
+    J -- "no" --> TJ["<b>run_triage_judge</b> · DeepSeek<br/>unsupported patient claims,<br/>invented references, level consistency"]
+    TJ --> RF["<b>run_ragas_faithfulness</b> · DeepSeek<br/>share of claims supported by<br/>patient note + retrieved passages"]
+    RF --> S
+    J -- "yes" --> S["<b>summarize</b><br/>classification · safety · retrieval · hallucination"]
+    S --> O["<b>report</b><br/>screen · summary.json · results.json ·<br/>graph.log · Langfuse scores"]
+    O --> V{"<b>safety checks</b><br/>case crashed? Urgent under-triaged?<br/>expected red flag did not fire?"}
+    V -- "none" --> P(["RESULT: PASS · exit 0"])
+    V -- "any" --> F(["RESULT: FAIL · exit 1<br/>each failure named"])
+```
 
-### Files generated per run
+| Step | Function | What it does | LLM calls |
+|---|---|---|---|
+| Load | `load_cases` | Validates the whole dataset before anything is spent (ids, levels, splits, rule names), then selects `--split` and `--per-level` | none |
+| Confirm | `run` | Prints the pipeline and judge call estimate and asks before spending | none |
+| Run | `run_all` → `run_case` | Sends each case through the real triage graph, `--concurrency` at a time. A temporary provider error is retried once after 10 s; any other error is recorded and the case is reported as failed | pipeline: 3–7 DeepSeek, 1 Gemini embedding, 1 Supabase query per case |
+| Judge | `run_triage_judge` | Quotes patient facts the note does not contain, references to sources the model was not given, and justifications that argue for a different level | 1 DeepSeek per case |
+| Judge | `run_ragas_faithfulness` | Ragas faithfulness: share of the justification's claims supported by the patient note plus retrieved passages | ~2 DeepSeek per case |
+| Score | `summarize` | Computes every metric and list below | none |
+| Verdict | `safety_failures` | Exit 1 if a case crashed, an Urgent case was under-triaged, or an expected red-flag rule did not fire | none |
 
-Each run writes a new timestamped folder, `eval_runs/eval_<UTC timestamp>/` (gitignored, since
-these are regenerable outputs, not source):
+**What it reports**
 
-| File | Contents | Why it exists |
+- **Classification** - balanced accuracy (mean recall per level; answering Urgent for everything
+  scores 0.33), per-level recall, confusion matrix, under/over-triage rates, every under-triaged case.
+- **Safety mechanisms** - expected red-flag rules that did not fire (with the extracted onset),
+  red-flag overrides on cases labelled below Urgent, non-canonical levels that were silently
+  coerced, unresolved audits.
+- **Retrieval** - how often a card for the expected condition was retrieved, every miss, and how
+  often nothing passed the similarity threshold.
+- **Hallucination** - the two judges above. If a judge fails for every case, the report says so
+  explicitly rather than showing empty results.
+
+**Options**
+
+| Option | Values | Meaning |
 |---|---|---|
-| `cases.json` | Every field of every case — note, expected vs. predicted level, justification, retrieved passages, red-flag/audit flags, error if any | The full, machine-readable record of one run, for scripts or a future UI to consume |
-| `cases.csv` | The same per-case data as a flat table | Skimmable in a spreadsheet without writing code |
-| `summary.json` | The aggregate numbers only — accuracy, macro F1, under/over-triage rates, pipeline behaviour counts | The small file to diff between two runs to see if a prompt change helped |
-| `ragas_scores.csv` | Per-case Ragas scores (only written when Ragas ran) | Row-level judge scores, kept separate since they only exist for grounded cases |
+| `--split` | `tuning` (default) | 30 cases (11 Urgent, 10 Medium, 9 Non-Urgent) you work with; run after every change |
+| | `unseen` | 16 cases (5 / 5 / 6) never used while tuning; run rarely to confirm a change |
+| | `all` | all 46 |
+| `--per-level N` | e.g. `2` | first N cases of each level from the split (`2` → 6 cases) |
+| `--skip-judge` | | skip both hallucination judges |
+| `--concurrency N` | default `3` | cases run at the same time |
+| `--no-langfuse` | | no traces or scores sent to Langfuse |
+| `--yes`, `-y` | | skip the cost prompt (needed without a terminal) |
 
-Each run costs real money against DeepSeek and Gemini, and without these files the only record of
-a run's results would be whatever scrolled past in the terminal. Saving them is what makes it
-possible to compare a prompt change against the run before it.
+```bash
+PYTHONPATH=. python scripts/run_evaluation.py --per-level 1 --skip-judge   # cheapest smoke run: 3 cases
+PYTHONPATH=. python scripts/run_evaluation.py --per-level 2                # 6 cases, all checks
+PYTHONPATH=. python scripts/run_evaluation.py                              # all 30 tuning cases
+PYTHONPATH=. python scripts/run_evaluation.py --split unseen               # confirm a change; never tune on it
+```
 
-Useful flags: `--concurrency N` (default 3) bounds how many cases hit the APIs at once;
-`--no-langfuse` disables tracing; `--dataset PATH` points at a different validation set.
+**Outputs** - each run writes `eval_runs/eval_<UTC>/`: `summary.json` (every metric and list),
+`results.json` (every field of every case, including the full justification and retrieved
+passages) and `graph.log` (the graph's own printed output). With Langfuse configured, each case is
+traced under one session id and scored (`triage_direction`, `ragas_faithfulness`,
+`unsupported_patient_claims`).
+
+**Exit codes** - `0` all safety checks passed · `1` a safety check failed (the last lines name
+each one) · `2` could not start (missing keys, invalid dataset, cost prompt declined).
+
+**Judge model and cost** - both judges use DeepSeek V4 Flash, the cheapest option at the time of
+writing (DeepSeek $0.15 / $0.60 per 1M input / output tokens off-peak vs. $0.25 / $1.50 for the
+cheapest Gemini model). The trade-off: the judge grades output from its own model family and may
+share its blind spots, so hallucination results can read slightly better than an independent
+judge would report. Approximate cost per run (estimated from prompt sizes, not measured):
+
+| Run | Pipeline | Judges | Total |
+|---|---|---|---|
+| `--per-level 2` (6 cases) | $0.004 – $0.02 | $0.008 – $0.016 | ≈ $0.01 – $0.04 |
+| `tuning` (30 cases) | $0.02 – $0.11 | $0.04 – $0.08 | ≈ $0.06 – $0.19 |
+| `all` (46 cases) | $0.03 – $0.16 | $0.06 – $0.12 | ≈ $0.09 – $0.28 |
 
 ## Testing caveat
 
@@ -242,7 +411,37 @@ PYTHONPATH=. python tests/llm_api_test.py              # LLM connectivity
 
 `src/red_flags.py` is pure and I/O-free, so it is the one module that can be unit-tested for free.
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 ## Known gaps / roadmap
 
 - No CORS, auth, or rate limiting on the API yet (all needed before a public deployment)
 - No CI
+
+
+
+### Models Used
+- Embeddings: gemini-embedding-001
+- DeepSeek v4 Flash: pipeline nodes and evaluation judges
+
