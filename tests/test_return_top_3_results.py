@@ -8,14 +8,14 @@ VALIDATION_INDEX = 0  # change this to inspect a different validation case
 with open("val_data/validation_set.json", "r") as f:
     validation_data = json.load(f)
 
-sample = validation_data[VALIDATION_INDEX]
+sample = validation_data["cases"][VALIDATION_INDEX]
 
 print(f"Validation Case #{VALIDATION_INDEX}")
-print(f"Question: {sample['question']}")
-print(f"Expected Risk Level: {sample['expected_risk_level']}")
+print(f"Clinical notes: {sample['clinical_notes']}")
+print(f"Expected Risk Level: {sample['expected_level']}")
 print("-" * 60 + "\n")
 
-results = similarity_search(sample["question"])
+results = similarity_search(sample["clinical_notes"])
 if not results:
     print("Search successful, but database is empty. Seed data first.")
 else:
