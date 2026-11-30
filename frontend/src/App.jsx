@@ -11,7 +11,6 @@ import {
   AccordionContent,
 } from "@/components/ui/accordion";
 import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
-import "./App.css";
 
 // Real example notes spanning all three urgency levels, for the sidebar's quick-start buttons.
 // These only pre-fill the textarea - they never auto-submit, so trying one costs nothing until
